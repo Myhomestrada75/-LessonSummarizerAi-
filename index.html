@@ -5,19 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lesson Summarizer - AI</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      body {
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
+      }
+    </style>
     <script type="module">
-      // Load Firebase modular SDK from CDN so cloud sync works if configured
-      import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+      // Load Firebase modular SDK when cloud config is provided
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
       import {
         getAuth,
         signInWithEmailAndPassword,
         createUserWithEmailAndPassword,
         onAuthStateChanged,
         signOut
-      } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+      } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
       import {
         getFirestore,
         collection,
@@ -27,7 +38,7 @@
         addDoc,
         deleteDoc,
         onSnapshot
-      } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+      } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
       window.__FIREBASE_SDK__ = {
         initializeApp,
@@ -48,12 +59,12 @@
       window.dispatchEvent(new Event("firebase-sdk-ready"));
     </script>
   </head>
-  <body class="bg-slate-50 text-slate-900">
+  <body class="bg-slate-50 text-slate-900 antialiased">
     <div id="root"></div>
 
     <script type="text/babel">
       // =========================================================================
-      // OPTIONAL FIREBASE CONFIG (Leave blank to run immediately in browser storage)
+      // CONFIGURATION (Works out of the box; add Firebase/Gemini keys if desired)
       // =========================================================================
       const FIREBASE_CONFIG = {
         apiKey: "",
@@ -64,17 +75,15 @@
         appId: ""
       };
 
-      const STORAGE_KEY = "classnotes_ai_singlefile_v4";
-
-      // Optional: Paste your free Google AI Studio Gemini API key between the quotes below
+      const STORAGE_KEY = "lesson_summarizer_ai_v1";
       const GEMINI_API_KEY = "";
 
-      // Teacher admin credentials (system auto-detects when you sign in)
+      // Teacher account credentials (system auto-detects on sign-in)
       const TEACHER_ADMIN = {
         id: "teacher-admin",
-        name: "Teacher",
-        email: "teacher@classnotes.edu",
-        password: "TeacherPassword2026!",
+        name: "ISPRO",
+        email: "isproxwa.lessonsummerizer.edu",
+        password: "ISPROXWA4010",
         role: "teacher"
       };
 
@@ -90,46 +99,46 @@
             "Welcome everyone to Biology 101. Today we are covering photosynthesis, the process plants use to convert light energy into chemical energy stored in glucose. Photosynthesis happens inside chloroplasts, which contain the green pigment chlorophyll. There are two main stages: the light-dependent reactions in the thylakoid membranes, which split water and release oxygen while producing ATP and NADPH, and the Calvin Cycle in the stroma, which uses ATP and NADPH to fix carbon dioxide into glucose. For homework, please complete Chapter 4 review questions 1 through 8 by Friday.",
           summary: {
             overview:
-              "In this class, we explored how plants convert sunlight into chemical energy through photosynthesis inside chloroplasts. We broke down the two core stages—the light-dependent reactions and the Calvin Cycle—and examined how water, carbon dioxide, and sunlight produce glucose and oxygen.",
+              "In this class, we explored how plants convert sunlight into chemical energy through photosynthesis inside chloroplasts. We examined the light-dependent reactions and the Calvin Cycle to see how water, carbon dioxide, and sunlight produce glucose and oxygen.",
             keyConcepts: [
-              "Photosynthesis converts solar light energy into chemical energy stored in glucose molecules.",
-              "Chloroplasts house chlorophyll, the pigment that absorbs sunlight to power the reaction.",
-              "Light-dependent reactions occur in the thylakoid membranes, splitting water to release oxygen and generate ATP & NADPH.",
-              "The Calvin Cycle takes place in the stroma, using ATP and NADPH to convert CO2 into glucose."
+              "Photosynthesis converts light energy into chemical energy stored in glucose.",
+              "Chloroplasts contain chlorophyll, the green pigment that absorbs sunlight.",
+              "Light-dependent reactions happen in the thylakoid membranes, splitting water to release oxygen and produce ATP and NADPH.",
+              "The Calvin Cycle takes place in the stroma, using ATP and NADPH to turn carbon dioxide into glucose."
             ],
             definitions: [
               {
                 term: "Chlorophyll",
-                definition: "Green pigment inside chloroplasts that captures light energy from the sun."
+                definition: "Green pigment inside chloroplasts that captures light energy."
               },
               {
                 term: "Calvin Cycle",
-                definition: "Light-independent reactions in the stroma that synthesize glucose from carbon dioxide."
+                definition: "Stage in the stroma that uses ATP and NADPH to synthesize glucose from CO2."
               }
             ],
             actionItems: [
-              "Complete Chapter 4 review questions 1–8 before Friday.",
-              "Take the Lesson Quiz to check your understanding."
+              "Complete Chapter 4 review questions 1 through 8 by Friday.",
+              "Take the Lesson Quiz to review key terms and concepts."
             ]
           },
           quiz: [
             {
               question: "Where inside plant cells does photosynthesis take place?",
-              options: ["Chloroplasts", "Mitochondria", "Ribosomes", "Cell Wall"],
+              options: ["Chloroplasts", "Mitochondria", "Ribosomes", "Cell wall"],
               correctIndex: 0,
-              explanation: "Chloroplasts contain chlorophyll and are the site of photosynthesis."
+              explanation: "Chloroplasts contain chlorophyll and carry out photosynthesis."
             },
             {
-              question: "What gas is released during the light-dependent reactions when water is split?",
-              options: ["Oxygen (O2)", "Carbon Dioxide (CO2)", "Nitrogen (N2)", "Methane (CH4)"],
+              question: "What gas is released during the light-dependent reactions when water splits?",
+              options: ["Oxygen", "Carbon dioxide", "Nitrogen", "Helium"],
               correctIndex: 0,
               explanation: "Splitting water molecules releases oxygen as a byproduct."
             },
             {
               question: "Where does the Calvin Cycle occur?",
-              options: ["In the stroma", "In the nucleus", "In the thylakoid lumen", "In the cytoplasm"],
+              options: ["In the stroma", "In the nucleus", "In the cell membrane", "In the vacuole"],
               correctIndex: 0,
-              explanation: "The Calvin Cycle takes place in the fluid-filled stroma of the chloroplast."
+              explanation: "The Calvin Cycle takes place in the stroma of the chloroplast."
             }
           ]
         }
@@ -143,23 +152,24 @@
         );
       }
 
+      // Generate lesson summary and quiz (uses Gemini if API key is set, else local summarizer)
       async function generateLessonMaterial(title, subject, transcript) {
         if (GEMINI_API_KEY) {
           try {
-            const prompt = `Analyze this class meeting transcript and return ONLY valid JSON with this structure:
+            const prompt = `Analyze this class transcript and return ONLY valid JSON with this structure:
 {
   "summary": {
-    "overview": "3-4 sentence summary",
+    "overview": "3-4 sentence overview",
     "keyConcepts": ["Point 1", "Point 2", "Point 3"],
     "definitions": [{"term": "Term", "definition": "Definition"}],
-    "actionItems": ["Homework or deadline"]
+    "actionItems": ["Homework or study step"]
   },
   "quiz": [
     {
       "question": "Question?",
-      "options": ["A", "B", "C", "D"],
+      "options": ["Option A", "Option B", "Option C", "Option D"],
       "correctIndex": 0,
-      "explanation": "Why this is right"
+      "explanation": "Why this option is right"
     }
   ]
 }
@@ -167,7 +177,7 @@ Lesson: ${title} (${subject})
 Transcript: ${transcript.slice(0, 15000)}`;
 
             const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${GEMINI_API_KEY}`,
               {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -179,12 +189,14 @@ Transcript: ${transcript.slice(0, 15000)}`;
             );
             if (res.ok) {
               const data = await res.json();
-              const txt = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-              const parsed = JSON.parse(txt);
-              if (parsed.summary && Array.isArray(parsed.quiz)) return parsed;
+              const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+              const parsed = JSON.parse(raw);
+              if (parsed.summary && Array.isArray(parsed.quiz)) {
+                return parsed;
+              }
             }
-          } catch (e) {
-            console.warn("Gemini summarization fallback:", e);
+          } catch (err) {
+            console.warn("Using local summarizer fallback:", err);
           }
         }
 
@@ -193,19 +205,73 @@ Transcript: ${transcript.slice(0, 15000)}`;
           .map((s) => s.trim())
           .filter((s) => s.length > 15);
 
-        const top = sentences.slice(0, 4);
+        const cleanShortPoints = transcript
+          .split(/(?<=[.!?])\s+|\n+/)
+          .map((s) => s.replace(/\s+/g, " ").trim())
+          .filter((s) => s.length >= 20 && s.length <= 165);
+
+        const topPoints = (
+          cleanShortPoints.length > 0
+            ? cleanShortPoints
+            : sentences.map((s) => (s.length > 165 ? s.slice(0, 162).trim() + "..." : s))
+        ).slice(0, 4);
+
+        const extractNamedMatch = () => {
+          const text = `${title} ${transcript}`;
+          const patterns = [
+            /\b(?:king|president|queen|professor|dr\.?|doctor|psychiatrist|author|writer|scientist)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/,
+            /\b(?:named|called)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/,
+            /\b([A-Z][a-z]+\s+[A-Z][a-z]+)\b/
+          ];
+          for (const pat of patterns) {
+            const match = text.match(pat);
+            if (match && match[1]) {
+              const candidate = match[1].trim();
+              if (!/^(The|This|That|And|But|For|With|From|When|What|Where|How|Why)\b/.test(candidate)) {
+                return { label: match[0].trim(), answer: candidate };
+              }
+            }
+          }
+          return null;
+        };
+
+        const namedItem = extractNamedMatch();
+        const thirdQuestion = namedItem
+          ? {
+              question: `What was the name mentioned for "${namedItem.label}" in this lesson?`,
+              options: [
+                namedItem.answer,
+                "Not a person or name from this lesson",
+                "A topic from a different class",
+                "None of the mentioned names"
+              ],
+              correctIndex: 0,
+              explanation: `"${namedItem.answer}" appeared in "${namedItem.label}" during the lesson.`
+            }
+          : {
+              question: "How can you review what you learned from this lesson?",
+              options: [
+                "Read the summary, ask the AI assistant, and take the quiz",
+                "Close the lesson file without reading it",
+                "Wait until the end of the year",
+                "Delete the summary"
+              ],
+              correctIndex: 0,
+              explanation: "Combining summary notes, AI Q&A, and quizzes helps retention."
+            };
+
         return {
           summary: {
             overview:
               sentences.slice(0, 3).join(". ") +
               (sentences.length > 0 ? "." : `Summary notes for ${title}.`),
             keyConcepts:
-              top.length > 0
-                ? top
+              topPoints.length > 0
+                ? topPoints
                 : [
                     `Core concepts covered in ${title}`,
                     `Key examples discussed in ${subject || "class"}`,
-                    `Main takeaways to review before the quiz`
+                    `Main takeaways to review before taking the quiz`
                   ],
             definitions: [
               {
@@ -214,8 +280,8 @@ Transcript: ${transcript.slice(0, 15000)}`;
               }
             ],
             actionItems: [
-              `Review the separated summary notes for "${title}"`,
-              `Complete the lesson quiz to see your score`
+              `Review the summary notes for "${title}"`,
+              `Complete the lesson quiz to check your understanding`
             ]
           },
           quiz: [
@@ -233,29 +299,20 @@ Transcript: ${transcript.slice(0, 15000)}`;
             {
               question: "Which point appeared in this lesson?",
               options: [
-                top[0] || "Reviewing key lesson concepts and takeaways",
+                topPoints[0] || "Reviewing key lesson concepts and takeaways",
                 "Skipping all study notes",
                 "Ignoring class examples",
                 "None of the above"
               ],
               correctIndex: 0,
-              explanation: "This summarizes a core point captured from the session."
+              explanation: "This captures a core point from the lesson."
             },
-            {
-              question: "How can you check what you learned from this lesson?",
-              options: [
-                "Take the lesson quiz and ask the AI assistant questions",
-                "Close the lesson file without reading it",
-                "Wait until the end of the year",
-                "Delete the summary"
-              ],
-              correctIndex: 0,
-              explanation: "Quizzes and asking questions reinforce understanding."
-            }
+            thirdQuestion
           ]
         };
       }
 
+      // Tutor assistant grounded in the selected lesson
       async function askLessonAssistant(lesson, history, question) {
         if (GEMINI_API_KEY) {
           try {
@@ -267,7 +324,7 @@ Homework: ${(lesson.summary?.actionItems || []).join("; ")}
 Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
 
             const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${GEMINI_API_KEY}`,
               {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -289,31 +346,154 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
               const answer = data.candidates?.[0]?.content?.parts?.[0]?.text;
               if (answer) return answer;
             }
-          } catch (e) {
-            console.warn("Gemini assistant fallback:", e);
+          } catch (err) {
+            console.warn("Using local tutor fallback:", err);
           }
         }
 
         const q = question.toLowerCase();
+        const cleanQ = q.replace(/[^a-z0-9\s']/g, "").trim();
+
+        // Natural greetings & small talk
+        if (
+          /^(hi+|hey+|hello+|yo+|sup+|hola|salam|bonjour)(\s+(there|ai|tutor|assistant))?$/.test(
+            cleanQ
+          )
+        ) {
+          return `Hi there! I'm ready to help you with "${lesson.title}". You can say "hi", ask me to explain a part simply, or ask a question about what was covered in class.`;
+        }
+
+        if (/^(ok+|okay+|got it|alright|cool|nice|sure|makes sense)$/.test(cleanQ)) {
+          return `Sounds good! Let me know if you want to zoom in on a concept, test yourself with a question, or review the homework for "${lesson.title}".`;
+        }
+
+        if (/^(thanks|thank you|thx|ty|appreciate it)/.test(cleanQ)) {
+          return `You're very welcome! Keep going—ask whenever something in "${lesson.title}" needs another look.`;
+        }
+
+        if (q.includes("how are you") || q.includes("who are you")) {
+          return `I'm doing great and ready to help! I'm your study assistant for "${lesson.title}", so I can break down ideas, answer specific questions from the lesson, and help you study.`;
+        }
+
+        if (
+          /\b(what'?s|what is|your name|ur name|who made you|who built you)\b/.test(cleanQ)
+        ) {
+          return `I'm your AI Study Assistant inside Lesson Summarizer - AI! Right now I'm helping you study "${lesson.title}"—ask me anything about the lesson or ask me to quiz or explain a concept.`;
+        }
+
+        if (q.includes("study tip") || q.includes("how to study") || q.includes("memorize")) {
+          const concepts = lesson.summary?.keyConcepts || [];
+          const focus = concepts[0] ? ` Start by explaining "${concepts[0]}" in your own words without looking at your notes.` : "";
+          return `Here is a quick study plan for "${lesson.title}":${focus}\n\n• Break big ideas into small chunks and test yourself with "why" and "how" questions.\n• Check the Quiz tab to spot any gaps.\n• Ask me to explain any part like you're teaching a friend!`;
+        }
+
+        if (q.includes("quiz me") || q.includes("test me") || q.includes("practice question")) {
+          const sampleQ = lesson.quiz?.[0];
+          if (sampleQ) {
+            const opts = (sampleQ.options || []).map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join("\n");
+            return `Let's do a quick practice question on "${lesson.title}":\n\n${sampleQ.question}\n${opts}\n\nReply with your letter choice or ask me for a hint!`;
+          }
+          return `Try this: what is the most important main idea you remember from "${lesson.title}", and why does it matter? Tell me your answer and I'll give you feedback!`;
+        }
+
         if (q.includes("homework") || q.includes("assignment")) {
           const items = lesson.summary?.actionItems || [];
-          return `Homework & action items for "${lesson.title}":\n• ${items.join("\n• ")}`;
+          if (items.length > 0) {
+            return `Here are the homework & action items for "${lesson.title}":\n• ${items.join("\n• ")}`;
+          }
+          return `I didn't spot a specific homework assignment listed for "${lesson.title}", so reviewing the key concepts and taking the quiz is a great next step.`;
         }
-        return `Here is what was summarized in "${lesson.title}":\n\n${lesson.summary?.overview || ""}\n\nKey Points:\n${(lesson.summary?.keyConcepts || [])
-          .map((c, i) => `${i + 1}. ${c}`)
-          .join("\n")}`;
+
+        const rawText = `${lesson.transcript || ""}\n${lesson.summary?.overview || ""}\n${(
+          lesson.summary?.keyConcepts || []
+        ).join("\n")}`;
+        const sentences = rawText
+          .split(/(?<=[.!?])\s+|\n+/)
+          .map((s) => s.trim())
+          .filter((s) => s.length > 8);
+
+        // Simplify, define, or explain in plain language
+        if (
+          q.includes("simply") ||
+          q.includes("simple") ||
+          q.includes("explain") ||
+          q.includes("summary") ||
+          q.includes("overview") ||
+          q.includes("define") ||
+          q.includes("definition")
+        ) {
+          const concepts = lesson.summary?.keyConcepts || [];
+          const defs = lesson.summary?.definitions || [];
+          const overview = lesson.summary?.overview || sentences.slice(0, 2).join(" ");
+          const bullets = concepts.slice(0, 3).map((c) => `• ${c}`).join("\n");
+          const defLines =
+            defs.length > 0
+              ? `\n\nKey terms:\n${defs.slice(0, 3).map((d) => `• ${d.term}: ${d.definition}`).join("\n")}`
+              : "";
+          return `Here is how "${lesson.title}" breaks down in clear, everyday language:\n\n${overview}${
+            bullets ? `\n\nMain points:\n${bullets}` : ""
+          }${defLines}`;
+        }
+
+        // Follow-up or elaboration when user says "more", "why", "tell me more", etc.
+        const lastBotMsg = [...history].reverse().find((m) => m.role === "model")?.text || "";
+        if (/^(more|tell me more|go on|why|elaborate|example|examples)$/.test(cleanQ) && lastBotMsg) {
+          const extra = sentences.slice(1, 4).join(" ");
+          if (extra) {
+            return `Digging a little deeper into "${lesson.title}":\n\n${extra}\n\nWould you like a practice question on this or another part explained?`;
+          }
+        }
+
+        const stopWords = new Set([
+          "what", "is", "the", "a", "an", "who", "was", "were", "did", "does",
+          "how", "why", "where", "when", "which", "name", "of", "in", "on",
+          "to", "for", "and", "or", "about", "from", "this", "that", "it",
+          "can", "you", "tell", "me", "please", "lesson", "teacher", "said"
+        ]);
+        const keywords = q
+          .replace(/[^a-z0-9\s]/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length > 1 && !stopWords.has(w));
+
+        if (keywords.length > 0) {
+          const scored = sentences
+            .map((sentence) => {
+              const lower = sentence.toLowerCase();
+              let score = 0;
+              for (const kw of keywords) {
+                if (lower.includes(kw)) score += kw.length > 3 ? 3 : 2;
+              }
+              if (q.includes("king") && lower.includes("king")) score += 4;
+              if (q.includes("name") && (lower.includes("named") || lower.includes("called") || lower.includes("king"))) {
+                score += 3;
+              }
+              return { sentence, score };
+            })
+            .filter((item) => item.score > 0)
+            .sort((a, b) => b.score - a.score);
+
+          if (scored.length > 0) {
+            const topMatches = scored.slice(0, 3).map((item) => item.sentence);
+            return `Based on "${lesson.title}", here is what I found:\n\n• ${topMatches.join("\n• ")}\n\nWant me to break any of that down further?`;
+          }
+        }
+
+        const topicHint = lesson.summary?.keyConcepts?.[0]
+          ? ` For example, you can ask about "${lesson.summary.keyConcepts[0].slice(0, 65)}..." or ask me to "quiz me".`
+          : "";
+        return `That specific detail wasn't mentioned in "${lesson.title}"'s captured notes or transcript.${topicHint}`;
       }
 
       function App() {
         const [fbServices, setFbServices] = React.useState(null);
         const [fbReady, setFbReady] = React.useState(false);
 
-        const [data, setData] = React.useState(() => {
+        const [localData, setLocalData] = React.useState(() => {
           try {
             const saved = localStorage.getItem(STORAGE_KEY);
             if (saved) return JSON.parse(saved);
-          } catch (e) {
-            console.warn("Storage read notice:", e);
+          } catch (err) {
+            console.warn("Storage read warning:", err);
           }
           return {
             lessons: SAMPLE_LESSONS,
@@ -324,11 +504,11 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
 
         React.useEffect(() => {
           try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-          } catch (e) {
-            console.warn("Storage write notice:", e);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(localData));
+          } catch (err) {
+            console.warn("Storage write warning:", err);
           }
-        }, [data]);
+        }, [localData]);
 
         const [fbLessons, setFbLessons] = React.useState(SAMPLE_LESSONS);
         const [fbStudents, setFbStudents] = React.useState([]);
@@ -337,33 +517,37 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
         const [currentUser, setCurrentUser] = React.useState(null);
         const [email, setEmail] = React.useState("");
         const [password, setPassword] = React.useState("");
+        const [showPassword, setShowPassword] = React.useState(false);
         const [authError, setAuthError] = React.useState("");
         const [authBusy, setAuthBusy] = React.useState(false);
 
-        // Teacher-only student creation state
+        // Teacher student account creation state
         const [newStudentName, setNewStudentName] = React.useState("");
         const [newStudentEmail, setNewStudentEmail] = React.useState("");
         const [newStudentPassword, setNewStudentPassword] = React.useState("");
-        const [studentCreatedMsg, setStudentCreatedMsg] = React.useState("");
+        const [studentStatusMsg, setStudentStatusMsg] = React.useState("");
         const [creatingStudent, setCreatingStudent] = React.useState(false);
 
+        // Navigation & lesson view state
         const [view, setView] = React.useState("home");
         const [selectedLessonId, setSelectedLessonId] = React.useState(null);
         const [detailTab, setDetailTab] = React.useState("summary");
 
-        // Capture state
+        // Screen share & lesson creation state
         const [lessonTitle, setLessonTitle] = React.useState("");
         const [lessonSubject, setLessonSubject] = React.useState("");
         const [transcript, setTranscript] = React.useState("");
+        const [screenSnapshots, setScreenSnapshots] = React.useState([]);
         const [isCapturing, setIsCapturing] = React.useState(false);
         const [isGenerating, setIsGenerating] = React.useState(false);
         const [captureMsg, setCaptureMsg] = React.useState("");
         const videoRef = React.useRef(null);
         const streamRef = React.useRef(null);
         const recRef = React.useRef(null);
+        const snapshotTimerRef = React.useRef(null);
         const capturingFlag = React.useRef(false);
 
-        // AI chat state
+        // AI tutor chat state
         const [chatInput, setChatInput] = React.useState("");
         const [chatHistory, setChatHistory] = React.useState([]);
         const [chatBusy, setChatBusy] = React.useState(false);
@@ -372,37 +556,38 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
         const [answers, setAnswers] = React.useState({});
         const [quizDone, setQuizDone] = React.useState(false);
 
+        // Initialize Firebase only if config keys are filled in
         React.useEffect(() => {
-          const setupFirebase = () => {
+          const initFirebase = () => {
             if (!isFirebaseConfigured()) {
               setFbReady(true);
               return;
             }
             const sdk = window.__FIREBASE_SDK__;
             if (!sdk) return;
-
             try {
               const app = sdk.initializeApp(FIREBASE_CONFIG);
-              const secondaryApp = sdk.initializeApp(FIREBASE_CONFIG, "SecondaryTeacherApp");
+              const secondaryApp = sdk.initializeApp(FIREBASE_CONFIG, "StudentCreatorApp");
               const auth = sdk.getAuth(app);
               const secondaryAuth = sdk.getAuth(secondaryApp);
               const db = sdk.getFirestore(app);
               setFbServices({ sdk, auth, secondaryAuth, db });
-            } catch (e) {
-              console.warn("Firebase init notice:", e);
+            } catch (err) {
+              console.warn("Firebase setup warning:", err);
             }
             setFbReady(true);
           };
 
           if (window.__FIREBASE_SDK__) {
-            setupFirebase();
+            initFirebase();
           } else {
-            const onReady = () => setupFirebase();
-            window.addEventListener("firebase-sdk-ready", onReady);
-            return () => window.removeEventListener("firebase-sdk-ready", onReady);
+            const handler = () => initFirebase();
+            window.addEventListener("firebase-sdk-ready", handler);
+            return () => window.removeEventListener("firebase-sdk-ready", handler);
           }
         }, []);
 
+        // Subscribe to Firebase auth and collections when active
         React.useEffect(() => {
           if (!fbServices) return;
           const { sdk, auth, db } = fbServices;
@@ -422,16 +607,16 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
               return;
             }
             try {
-              const profileSnap = await sdk.getDoc(sdk.doc(db, "students", fbUser.uid));
+              const snap = await sdk.getDoc(sdk.doc(db, "students", fbUser.uid));
               setCurrentUser({
                 id: fbUser.uid,
-                name: profileSnap.exists()
-                  ? profileSnap.data().name
+                name: snap.exists()
+                  ? snap.data().name
                   : fbUser.email?.split("@")[0] || "Student",
                 email: fbUser.email || "",
                 role: "student"
               });
-            } catch (e) {
+            } catch (err) {
               setCurrentUser({
                 id: fbUser.uid,
                 name: fbUser.email?.split("@")[0] || "Student",
@@ -440,44 +625,54 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
               });
             }
           });
-
-          const unsubLessons = sdk.onSnapshot(sdk.collection(db, "lessons"), (snap) => {
-            const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-            rows.sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
-            setFbLessons(rows.length > 0 ? rows : SAMPLE_LESSONS);
-          });
-
-          const unsubStudents = sdk.onSnapshot(sdk.collection(db, "students"), (snap) => {
-            const rows = snap.docs.map((d) => ({ id: d.id, ...d.data(), role: "student" }));
-            setFbStudents(rows);
-          });
-
-          const unsubResults = sdk.onSnapshot(sdk.collection(db, "quiz_results"), (snap) => {
-            const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-            rows.sort((a, b) => (b.completedAtMillis || 0) - (a.completedAtMillis || 0));
-            setFbQuizResults(rows);
-          });
-
-          return () => {
-            unsubAuth();
-            unsubLessons();
-            unsubStudents();
-            unsubResults();
-          };
+          return () => unsubAuth();
         }, [fbServices]);
 
-        const activeLessons = fbServices ? fbLessons : data.lessons;
-        const activeStudents = fbServices ? fbStudents : data.accounts;
-        const activeQuizResults = fbServices ? fbQuizResults : data.quizResults;
+        const captureScreenFrame = () => {
+          const video = videoRef.current;
+          if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+            return;
+          }
+          try {
+            const canvas = document.createElement("canvas");
+            const maxWidth = 1024;
+            const scale = Math.min(1, maxWidth / video.videoWidth);
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+            const base64 = dataUrl.split(",")[1] || "";
+            if (!base64) return;
+            setScreenSnapshots((prev) => [
+              ...prev.slice(-7),
+              {
+                id: "snap-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+                time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+                mimeType: "image/jpeg",
+                base64,
+                previewUrl: dataUrl
+              }
+            ]);
+          } catch (err) {
+            console.warn("Could not capture screen snapshot:", err);
+          }
+        };
 
         const stopCapture = () => {
           capturingFlag.current = false;
           setIsCapturing(false);
+          if (snapshotTimerRef.current) {
+            clearInterval(snapshotTimerRef.current);
+            snapshotTimerRef.current = null;
+          }
           if (recRef.current) {
             try {
               recRef.current.onend = null;
               recRef.current.stop();
-            } catch (e) {}
+            } catch (err) {}
+            recRef.current = null;
           }
           if (streamRef.current) {
             streamRef.current.getTracks().forEach((t) => t.stop());
@@ -492,7 +687,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
           setCaptureMsg("");
           if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
             setCaptureMsg(
-              "Screen sharing is not supported in this browser. Please use Chrome, Edge, or Brave."
+              "Screen sharing is not supported in this browser. Try Chrome, Edge, or Brave, or paste notes below."
             );
             return;
           }
@@ -524,7 +719,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                 if (capturingFlag.current) {
                   try {
                     rec.start();
-                  } catch (e) {}
+                  } catch (err) {}
                 }
               };
               rec.start();
@@ -534,28 +729,95 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
             stream.getVideoTracks()[0].onended = () => stopCapture();
             capturingFlag.current = true;
             setIsCapturing(true);
+            captureScreenFrame();
+            snapshotTimerRef.current = setInterval(captureScreenFrame, 15000);
             if (!lessonTitle.trim()) {
               setLessonTitle("Live Screen Lesson");
             }
           } catch (err) {
-            setCaptureMsg("Screen share was cancelled or blocked by browser.");
+            setCaptureMsg("Screen share was cancelled or blocked by the browser.");
           }
         };
 
         const handleSaveLesson = async (e) => {
           e.preventDefault();
+          const hadActiveCapture = isCapturing;
+          if (hadActiveCapture) {
+            captureScreenFrame();
+          }
           stopCapture();
-          if (!transcript.trim()) {
-            setCaptureMsg("Please capture or paste lesson text first.");
+          if (!transcript.trim() && screenSnapshots.length === 0) {
+            setCaptureMsg("Please capture the screen, paste lesson notes, or take a screen snapshot first.");
             return;
           }
           setIsGenerating(true);
           try {
-            const ai = await generateLessonMaterial(
+            const effectiveTranscript =
+              transcript.trim() ||
+              `Screen-shared lesson with ${screenSnapshots.length} captured visual slide/screen snapshot(s).`;
+
+            let ai = await generateLessonMaterial(
               lessonTitle.trim() || "Class Lesson",
               lessonSubject.trim() || "General Class",
-              transcript.trim()
+              effectiveTranscript
             );
+
+            if (GEMINI_API_KEY && screenSnapshots.length > 0) {
+              try {
+                const visionPrompt = `Analyze this shared teacher screen along with the class notes/transcript. Read any text, slides, diagrams, or formulas shown on screen and return ONLY valid JSON with this structure:
+{
+  "summary": {
+    "overview": "3-4 sentence summary combining what was shown on screen and discussed",
+    "keyConcepts": ["Point 1", "Point 2", "Point 3"],
+    "definitions": [{"term": "Term", "definition": "Definition"}],
+    "actionItems": ["Homework or deadline"]
+  },
+  "quiz": [
+    {
+      "question": "Question?",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correctIndex": 0,
+      "explanation": "Why this option is right"
+    }
+  ]
+}
+Lesson: ${lessonTitle.trim() || "Class Lesson"} (${lessonSubject.trim() || "General Class"})
+Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
+
+                const imageParts = screenSnapshots.slice(-4).map((s) => ({
+                  inline_data: {
+                    mime_type: s.mimeType,
+                    data: s.base64
+                  }
+                }));
+
+                const res = await fetch(
+                  `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      contents: [
+                        {
+                          parts: [{ text: visionPrompt }, ...imageParts]
+                        }
+                      ],
+                      generationConfig: { responseMimeType: "application/json" }
+                    })
+                  }
+                );
+                if (res.ok) {
+                  const data = await res.json();
+                  const txt = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+                  const parsed = JSON.parse(txt);
+                  if (parsed.summary && Array.isArray(parsed.quiz)) {
+                    ai = parsed;
+                  }
+                }
+              } catch (visionErr) {
+                console.warn("Vision frame summary fallback:", visionErr);
+              }
+            }
 
             const payload = {
               title: lessonTitle.trim() || "Class Lesson",
@@ -563,7 +825,12 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
               date: new Date().toLocaleDateString(),
               createdBy: currentUser.name,
               createdAtMillis: Date.now(),
-              transcript: transcript.trim(),
+              transcript: effectiveTranscript,
+              screenSnapshots: screenSnapshots.slice(-6).map((s) => ({
+                id: s.id,
+                time: s.time,
+                previewUrl: s.previewUrl
+              })),
               summary: ai.summary,
               quiz: ai.quiz
             };
@@ -575,12 +842,13 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
               savedId = docRef.id;
             } else {
               const newLesson = { id: savedId, ...payload };
-              setData((prev) => ({ ...prev, lessons: [newLesson, ...prev.lessons] }));
+              setLocalData((prev) => ({ ...prev, lessons: [newLesson, ...prev.lessons] }));
             }
 
             setLessonTitle("");
             setLessonSubject("");
             setTranscript("");
+            setScreenSnapshots([]);
             setView("home");
             setSelectedLessonId(savedId);
             setDetailTab("summary");
@@ -591,6 +859,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
           }
         };
 
+        // Unified sign-in that auto-detects Teacher vs. Student credentials
         const handleAuthSubmit = async (e) => {
           e.preventDefault();
           setAuthError("");
@@ -628,7 +897,6 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
             return;
           }
 
-          // Automatically detect if credentials belong to the Teacher Admin
           if (
             cleanEmail === TEACHER_ADMIN.email.toLowerCase() &&
             password === TEACHER_ADMIN.password
@@ -640,8 +908,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
             return;
           }
 
-          // Otherwise check student accounts created by the teacher
-          const found = data.accounts.find(
+          const found = localData.accounts.find(
             (a) => a.email.toLowerCase() === cleanEmail && a.password === password
           );
           if (found) {
@@ -656,7 +923,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
 
         const handleTeacherCreateStudent = async (e) => {
           e.preventDefault();
-          setStudentCreatedMsg("");
+          setStudentStatusMsg("");
           const cleanEmail = newStudentEmail.trim().toLowerCase();
           const cleanPass = newStudentPassword.trim();
           const cleanName = newStudentName.trim() || cleanEmail.split("@")[0];
@@ -680,14 +947,14 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                 createdAtMillis: Date.now()
               });
 
-              setStudentCreatedMsg(
-                `Created! Give ${cleanName} → Email: ${cleanEmail} | Password: ${cleanPass}`
+              setStudentStatusMsg(
+                `Created! Share with ${cleanName} -> Email: ${cleanEmail} | Password: ${cleanPass}`
               );
               setNewStudentName("");
               setNewStudentEmail("");
               setNewStudentPassword("");
             } catch (err) {
-              setStudentCreatedMsg(
+              setStudentStatusMsg(
                 err.code === "auth/email-already-in-use"
                   ? "Error: An account with that email already exists."
                   : `Error: ${err.message || "Could not create student account."}`
@@ -700,9 +967,9 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
 
           const exists =
             cleanEmail === TEACHER_ADMIN.email.toLowerCase() ||
-            data.accounts.some((a) => a.email.toLowerCase() === cleanEmail);
+            localData.accounts.some((a) => a.email.toLowerCase() === cleanEmail);
           if (exists) {
-            setStudentCreatedMsg("Error: An account with that email already exists.");
+            setStudentStatusMsg("Error: An account with that email already exists.");
             return;
           }
 
@@ -714,9 +981,9 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
             role: "student"
           };
 
-          setData((prev) => ({ ...prev, accounts: [...prev.accounts, newAccount] }));
-          setStudentCreatedMsg(
-            `Created! Give ${newAccount.name} → Email: ${newAccount.email} | Password: ${newAccount.password}`
+          setLocalData((prev) => ({ ...prev, accounts: [...prev.accounts, newAccount] }));
+          setStudentStatusMsg(
+            `Created! Share with ${newAccount.name} -> Email: ${newAccount.email} | Password: ${newAccount.password}`
           );
           setNewStudentName("");
           setNewStudentEmail("");
@@ -729,7 +996,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
             await sdk.deleteDoc(sdk.doc(db, "students", id));
             return;
           }
-          setData((prev) => ({
+          setLocalData((prev) => ({
             ...prev,
             accounts: prev.accounts.filter((a) => a.id !== id)
           }));
@@ -740,12 +1007,15 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
           if (fbServices) {
             try {
               await fbServices.sdk.signOut(fbServices.auth);
-            } catch (e) {}
+            } catch (err) {}
           }
           setCurrentUser(null);
           setSelectedLessonId(null);
           setView("home");
         };
+
+        const activeLessons = fbServices ? fbLessons : localData.lessons;
+        const activeStudents = fbServices ? fbStudents : localData.accounts;
 
         const openLesson = (lesson) => {
           setSelectedLessonId(lesson.id);
@@ -796,7 +1066,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
             const { sdk, db } = fbServices;
             await sdk.addDoc(sdk.collection(db, "quiz_results"), resultPayload);
           } else {
-            setData((prev) => ({
+            setLocalData((prev) => ({
               ...prev,
               quizResults: [
                 { id: "res-" + Date.now(), ...resultPayload },
@@ -823,12 +1093,12 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                   Sign in with your classroom email and password
                 </p>
 
-                <div className="mt-4 bg-amber-50 border border-amber-200 text-amber-800 text-[11px] p-2.5 rounded-xl">
+                <div className="mt-4 bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-xl">
                   Public sign-up is disabled. Enter the email and password provided for your account.
                 </div>
 
                 {authError && (
-                  <div className="mt-3 bg-red-50 text-red-700 text-xs p-3 rounded-lg border border-red-200">
+                  <div className="mt-3 bg-red-50 text-red-700 text-xs p-3 rounded-xl border border-red-200">
                     {authError}
                   </div>
                 )}
@@ -839,20 +1109,30 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Email Address"
-                    className="w-full border rounded-xl px-3.5 py-2.5 text-sm"
+                    placeholder="Email address"
+                    className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Password"
-                    className="w-full border rounded-xl px-3.5 py-2.5 text-sm"
+                    className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
                   />
+                  <label className="flex items-center gap-2 text-xs text-slate-600 select-none cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showPassword}
+                      onChange={(e) => setShowPassword(e.target.checked)}
+                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span>Show password</span>
+                  </label>
                   <button
+                    type="submit"
                     disabled={authBusy}
-                    className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl text-sm"
+                    className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl text-sm transition cursor-pointer"
                   >
                     {authBusy ? "Signing In..." : "Sign In"}
                   </button>
@@ -867,29 +1147,29 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
 
         return (
           <div className="min-h-screen flex flex-col">
-            <header className="bg-white border-b px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <header className="bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => {
                     setSelectedLessonId(null);
                     setView("home");
                   }}
-                  className="font-bold text-indigo-700 text-lg"
+                  className="font-bold text-indigo-700 text-lg cursor-pointer"
                 >
                   Lesson Summarizer - AI
                 </button>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">
                   {currentUser.name}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => {
                     setSelectedLessonId(null);
                     setView("home");
                   }}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200"
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 cursor-pointer"
                 >
                   Lessons
                 </button>
@@ -898,7 +1178,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                     setSelectedLessonId(null);
                     setView("capture");
                   }}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
                 >
                   Share Screen
                 </button>
@@ -908,14 +1188,14 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                       setSelectedLessonId(null);
                       setView("students");
                     }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100"
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100 cursor-pointer"
                   >
-                    Create Student Accounts ({activeStudents.length})
+                    Student Accounts ({activeStudents.length})
                   </button>
                 )}
                 <button
                   onClick={handleLogout}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50"
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
                 >
                   Logout
                 </button>
@@ -927,12 +1207,12 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                 <div className="space-y-4">
                   <button
                     onClick={() => setSelectedLessonId(null)}
-                    className="text-xs font-semibold text-indigo-600 hover:underline"
+                    className="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
                   >
-                    ← Back to Lesson Files
+                    Back to Lesson Files
                   </button>
 
-                  <div className="bg-white rounded-2xl border p-6">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="text-xs font-semibold text-indigo-600">
@@ -940,20 +1220,20 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                         </span>
                         <h2 className="text-2xl font-bold mt-0.5">{activeLesson.title}</h2>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <button
                           onClick={() => setDetailTab("summary")}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
                             detailTab === "summary"
                               ? "bg-indigo-600 text-white"
                               : "bg-slate-100 text-slate-700"
                           }`}
                         >
-                          Summary File
+                          Summary
                         </button>
                         <button
                           onClick={() => setDetailTab("ai")}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
                             detailTab === "ai"
                               ? "bg-indigo-600 text-white"
                               : "bg-slate-100 text-slate-700"
@@ -963,7 +1243,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                         </button>
                         <button
                           onClick={() => setDetailTab("quiz")}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
                             detailTab === "quiz"
                               ? "bg-indigo-600 text-white"
                               : "bg-slate-100 text-slate-700"
@@ -991,26 +1271,48 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                           </ul>
                         </div>
                         <div>
-                          <h3 className="font-bold text-slate-800 mb-2">Homework & Takeaways</h3>
+                          <h3 className="font-bold text-slate-800 mb-2">Homework & Action Items</h3>
                           <ul className="list-disc pl-5 space-y-1 text-amber-900">
                             {(activeLesson.summary?.actionItems || []).map((a, i) => (
                               <li key={i}>{a}</li>
                             ))}
                           </ul>
                         </div>
+                        {(activeLesson.screenSnapshots || []).length > 0 && (
+                          <div>
+                            <h3 className="font-bold text-slate-800 mb-2">
+                              Captured Teacher Screen Snapshots ({activeLesson.screenSnapshots.length})
+                            </h3>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {activeLesson.screenSnapshots.map((snap, idx) => (
+                                <div key={snap.id || idx} className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                                  <img
+                                    src={snap.previewUrl}
+                                    alt={`Screen capture ${idx + 1}`}
+                                    className="w-full h-40 object-contain bg-slate-900"
+                                  />
+                                  <div className="px-3 py-1.5 text-[11px] text-slate-500 flex items-center justify-between">
+                                    <span>Slide / Screen #{idx + 1}</span>
+                                    <span>{snap.time}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
 
                     {detailTab === "ai" && (
                       <div className="mt-6 space-y-4">
-                        <div className="h-72 overflow-y-auto border rounded-xl p-4 space-y-3 bg-slate-50">
+                        <div className="h-72 overflow-y-auto border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50">
                           {chatHistory.map((m, idx) => (
                             <div
                               key={idx}
                               className={`p-3 rounded-xl text-sm whitespace-pre-line max-w-xl ${
                                 m.role === "user"
                                   ? "bg-indigo-600 text-white ml-auto"
-                                  : "bg-white border text-slate-800"
+                                  : "bg-white border border-slate-200 text-slate-800"
                               }`}
                             >
                               {m.text}
@@ -1026,9 +1328,9 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                             value={chatInput}
                             onChange={(e) => setChatInput(e.target.value)}
                             placeholder="Ask about this summarized lesson..."
-                            className="flex-1 border rounded-xl px-3.5 py-2 text-sm"
+                            className="flex-1 border border-slate-300 rounded-xl px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
                           />
-                          <button className="bg-indigo-600 text-white px-4 py-2 rounded-xl text-sm font-semibold">
+                          <button className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">
                             Ask
                           </button>
                         </form>
@@ -1038,13 +1340,28 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                     {detailTab === "quiz" && (
                       <div className="mt-6 space-y-5">
                         {(activeLesson.quiz || []).map((q, qIdx) => (
-                          <div key={qIdx} className="border rounded-xl p-4">
+                          <div key={qIdx} className="border border-slate-200 rounded-xl p-4">
                             <p className="font-semibold text-sm mb-3">
                               {qIdx + 1}. {q.question}
                             </p>
                             <div className="space-y-2">
                               {q.options.map((opt, oIdx) => {
                                 const picked = answers[qIdx] === oIdx;
+                                const isCorrect = q.correctIndex === oIdx;
+                                let styleClass =
+                                  "border-slate-200 hover:border-slate-300 text-slate-700";
+                                if (quizDone) {
+                                  if (isCorrect) {
+                                    styleClass =
+                                      "border-emerald-500 bg-emerald-50 text-emerald-900 font-semibold";
+                                  } else if (picked) {
+                                    styleClass =
+                                      "border-red-400 bg-red-50 text-red-800";
+                                  }
+                                } else if (picked) {
+                                  styleClass =
+                                    "border-indigo-600 bg-indigo-50 text-indigo-900 font-semibold";
+                                }
                                 return (
                                   <button
                                     key={oIdx}
@@ -1052,247 +1369,67 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                                     onClick={() =>
                                       !quizDone && setAnswers({ ...answers, [qIdx]: oIdx })
                                     }
-                                    className={`w-full text-left px-3.5 py-2 rounded-lg border text-xs font-medium ${
-                                      picked
-                                        ? "border-indigo-600 bg-indigo-50 text-indigo-900"
-                                        : "border-slate-200 hover:bg-slate-50"
-                                    }`}
+                                    className={`w-full text-left px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer transition ${styleClass}`}
                                   >
                                     {opt}
                                   </button>
                                 );
                               })}
                             </div>
-                            {quizDone && (
-                              <p className="mt-2 text-xs text-emerald-700 font-medium">
-                                Correct: {q.options[q.correctIndex]} — {q.explanation}
+                            {quizDone && q.explanation && (
+                              <p className="mt-2.5 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg">
+                                {q.explanation}
                               </p>
                             )}
                           </div>
                         ))}
 
-                        {!quizDone ? (
-                          <button
-                            type="button"
-                            onClick={() => handleSubmitQuiz(activeLesson)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold"
-                          >
-                            Finish Quiz
-                          </button>
-                        ) : (
-                          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-900">
-                            Score:{" "}
-                            {
-                              (activeLesson.quiz || []).filter((q, i) => answers[i] === q.correctIndex)
-                                .length
-                            }{" "}
-                            / {(activeLesson.quiz || []).length}
+                        {(activeLesson.quiz || []).length > 0 && (
+                          <div className="flex items-center justify-between pt-2">
+                            {quizDone ? (
+                              <div className="text-sm font-bold text-indigo-700">
+                                Score:{" "}
+                                {(activeLesson.quiz || []).filter(
+                                  (q, i) => answers[i] === q.correctIndex
+                                ).length}{" "}
+                                / {(activeLesson.quiz || []).length}
+                              </div>
+                            ) : (
+                              <div />
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleSubmitQuiz(activeLesson)}
+                              disabled={quizDone}
+                              className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
+                            >
+                              {quizDone ? "Quiz Submitted" : "Submit Quiz"}
+                            </button>
                           </div>
                         )}
                       </div>
                     )}
                   </div>
                 </div>
-              ) : view === "capture" ? (
-                <div className="bg-white rounded-2xl border p-6 max-w-2xl mx-auto">
-                  <h2 className="text-xl font-bold mb-1">Share Window & Summarize Lesson</h2>
-                  <p className="text-xs text-slate-500 mb-4">
-                    Share a meeting or lecture window, or paste/type the lesson notes to create a summary & quiz.
-                  </p>
-
-                  {captureMsg && (
-                    <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                      {captureMsg}
-                    </div>
-                  )}
-
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    muted
-                    playsInline
-                    className={`w-full rounded-xl bg-slate-900 mb-4 max-h-60 ${
-                      isCapturing ? "block" : "hidden"
-                    }`}
-                  />
-
-                  <form onSubmit={handleSaveLesson} className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        value={lessonTitle}
-                        onChange={(e) => setLessonTitle(e.target.value)}
-                        placeholder="Lesson Title"
-                        className="border rounded-xl px-3.5 py-2 text-sm"
-                      />
-                      <input
-                        type="text"
-                        value={lessonSubject}
-                        onChange={(e) => setLessonSubject(e.target.value)}
-                        placeholder="Subject (e.g., Math, History)"
-                        className="border rounded-xl px-3.5 py-2 text-sm"
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {!isCapturing ? (
-                        <button
-                          type="button"
-                          onClick={startScreenCapture}
-                          className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-semibold"
-                        >
-                          Share Window & Transcribe
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={stopCapture}
-                          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-semibold"
-                        >
-                          Stop Sharing
-                        </button>
-                      )}
-                    </div>
-
-                    <textarea
-                      rows={7}
-                      value={transcript}
-                      onChange={(e) => setTranscript(e.target.value)}
-                      placeholder="Captured speech or pasted lesson notes appear here..."
-                      className="w-full border rounded-xl px-3.5 py-2.5 text-sm"
-                    />
-
-                    <button
-                      disabled={isGenerating}
-                      className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl text-sm"
-                    >
-                      {isGenerating ? "Generating Summary & Quiz..." : "Save Lesson File"}
-                    </button>
-                  </form>
-                </div>
-              ) : view === "students" && isTeacher ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="bg-white rounded-2xl border p-6">
-                    <h2 className="text-lg font-bold mb-1">Create Student Accounts</h2>
-                    <p className="text-xs text-slate-500 mb-4">
-                      Give each student their email and password so they can sign in.
-                    </p>
-
-                    {studentCreatedMsg && (
-                      <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-medium">
-                        {studentCreatedMsg}
-                      </div>
-                    )}
-
-                    <form onSubmit={handleTeacherCreateStudent} className="space-y-3">
-                      <input
-                        type="text"
-                        value={newStudentName}
-                        onChange={(e) => setNewStudentName(e.target.value)}
-                        placeholder="Student Name"
-                        className="w-full border rounded-xl px-3.5 py-2 text-sm"
-                      />
-                      <input
-                        type="email"
-                        required
-                        value={newStudentEmail}
-                        onChange={(e) => setNewStudentEmail(e.target.value)}
-                        placeholder="Student Email"
-                        className="w-full border rounded-xl px-3.5 py-2 text-sm"
-                      />
-                      <input
-                        type="text"
-                        required
-                        value={newStudentPassword}
-                        onChange={(e) => setNewStudentPassword(e.target.value)}
-                        placeholder="Password for Student (min 6 chars if using Firebase)"
-                        className="w-full border rounded-xl px-3.5 py-2 text-sm"
-                      />
-                      <button
-                        disabled={creatingStudent}
-                        className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl text-sm"
-                      >
-                        {creatingStudent ? "Creating Account..." : "Create Student Account"}
-                      </button>
-                    </form>
-                  </div>
-
-                  <div className="bg-white rounded-2xl border p-6">
-                    <h3 className="text-lg font-bold mb-3">
-                      Student Accounts ({activeStudents.length})
-                    </h3>
-                    {activeStudents.length === 0 ? (
-                      <p className="text-xs text-slate-500">No student accounts created yet.</p>
-                    ) : (
-                      <div className="space-y-2.5">
-                        {activeStudents.map((acc) => (
-                          <div
-                            key={acc.id}
-                            className="p-3 rounded-xl border flex items-center justify-between gap-2 text-xs"
-                          >
-                            <div>
-                              <div className="font-bold text-slate-800">{acc.name}</div>
-                              <div className="text-slate-500">{acc.email}</div>
-                              {(acc.password || acc.passwordHint) && (
-                                <div className="text-indigo-700 font-mono mt-0.5">
-                                  Password: {acc.password || acc.passwordHint}
-                                </div>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteStudent(acc.id)}
-                              className="text-red-600 hover:underline font-semibold"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
               ) : (
-                <div className="space-y-5">
-                  <div className="bg-indigo-600 text-white rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <h1 className="text-2xl font-bold">Welcome, {currentUser.name}</h1>
-                      <p className="text-indigo-100 text-xs mt-1">
-                        Open any summarized lesson file to read notes, ask the AI assistant, or take the quiz.
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => setView("capture")}
-                      className="bg-white text-indigo-700 font-semibold px-4 py-2 rounded-xl text-xs"
-                    >
-                      + New Lesson Summary
-                    </button>
-                  </div>
-
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+                  <h2 className="text-xl font-bold text-slate-900 mb-4">Lesson Files</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {activeLessons.map((lesson) => {
-                      const attempts = activeQuizResults.filter((r) => r.lessonId === lesson.id);
-                      return (
-                        <div
-                          key={lesson.id}
-                          onClick={() => openLesson(lesson)}
-                          className="bg-white rounded-2xl border p-5 hover:border-indigo-400 cursor-pointer transition"
-                        >
-                          <div className="flex items-center justify-between text-xs text-indigo-600 font-semibold">
-                            <span>{lesson.subject}</span>
-                            <span className="text-slate-400">{lesson.date}</span>
-                          </div>
-                          <h3 className="font-bold text-base mt-1 text-slate-900">{lesson.title}</h3>
-                          <p className="text-xs text-slate-600 mt-2 line-clamp-2">
-                            {lesson.summary?.overview}
-                          </p>
-                          <div className="mt-4 pt-3 border-t flex items-center justify-between text-xs text-slate-500">
-                            <span>{lesson.quiz?.length || 0} quiz questions</span>
-                            <span>{attempts.length} quiz attempts</span>
-                          </div>
+                    {activeLessons.map((lesson) => (
+                      <div
+                        key={lesson.id}
+                        onClick={() => openLesson(lesson)}
+                        className="border border-slate-200 hover:border-indigo-300 rounded-xl p-4 cursor-pointer transition"
+                      >
+                        <div className="text-xs font-semibold text-indigo-600">
+                          {lesson.subject || "General Class"} • {lesson.date || ""}
                         </div>
-                      );
-                    })}
+                        <h3 className="font-bold text-slate-900 mt-1">{lesson.title}</h3>
+                        <p className="text-xs text-slate-600 mt-2 line-clamp-2">
+                          {lesson.summary?.overview || "Open lesson to view summary and quiz."}
+                        </p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -1301,7 +1438,8 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
         );
       }
 
-      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
     </script>
   </body>
 </html>
