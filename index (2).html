@@ -8,16 +8,68 @@
     <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script type="module">
+      // Load Firebase modular SDK from CDN so cloud sync works if configured
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+      import {
+        getAuth,
+        signInWithEmailAndPassword,
+        createUserWithEmailAndPassword,
+        onAuthStateChanged,
+        signOut
+      } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+      import {
+        getFirestore,
+        collection,
+        doc,
+        setDoc,
+        getDoc,
+        addDoc,
+        deleteDoc,
+        onSnapshot
+      } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+
+      window.__FIREBASE_SDK__ = {
+        initializeApp,
+        getAuth,
+        signInWithEmailAndPassword,
+        createUserWithEmailAndPassword,
+        onAuthStateChanged,
+        signOut,
+        getFirestore,
+        collection,
+        doc,
+        setDoc,
+        getDoc,
+        addDoc,
+        deleteDoc,
+        onSnapshot
+      };
+      window.dispatchEvent(new Event("firebase-sdk-ready"));
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900">
     <div id="root"></div>
 
     <script type="text/babel">
-      const STORAGE_KEY = "classnotes_ai_singlefile_v3";
+      // =========================================================================
+      // OPTIONAL FIREBASE CONFIG (Leave blank to run immediately in browser storage)
+      // =========================================================================
+      const FIREBASE_CONFIG = {
+        apiKey: "",
+        authDomain: "",
+        projectId: "",
+        storageBucket: "",
+        messagingSenderId: "",
+        appId: ""
+      };
+
+      const STORAGE_KEY = "classnotes_ai_singlefile_v4";
+
       // Optional: Paste your free Google AI Studio Gemini API key between the quotes below
       const GEMINI_API_KEY = "";
 
-      // Teacher admin credentials (only you know this email & password to create student accounts)
+      // Teacher admin credentials (system auto-detects when you sign in)
       const TEACHER_ADMIN = {
         id: "teacher-admin",
         name: "Teacher",
@@ -32,7 +84,8 @@
           title: "Lesson 1: Introduction to Photosynthesis & Cellular Energy",
           subject: "Biology 101",
           date: "Nov 28, 2026",
-          createdBy: "Study Hub",
+          createdBy: "Teacher",
+          createdAtMillis: 1732800000000,
           transcript:
             "Welcome everyone to Biology 101. Today we are covering photosynthesis, the process plants use to convert light energy into chemical energy stored in glucose. Photosynthesis happens inside chloroplasts, which contain the green pigment chlorophyll. There are two main stages: the light-dependent reactions in the thylakoid membranes, which split water and release oxygen while producing ATP and NADPH, and the Calvin Cycle in the stroma, which uses ATP and NADPH to fix carbon dioxide into glucose. For homework, please complete Chapter 4 review questions 1 through 8 by Friday.",
           summary: {
@@ -82,6 +135,14 @@
         }
       ];
 
+      function isFirebaseConfigured() {
+        return Boolean(
+          FIREBASE_CONFIG.apiKey &&
+            FIREBASE_CONFIG.projectId &&
+            FIREBASE_CONFIG.appId
+        );
+      }
+
       async function generateLessonMaterial(title, subject, transcript) {
         if (GEMINI_API_KEY) {
           try {
@@ -122,7 +183,9 @@ Transcript: ${transcript.slice(0, 15000)}`;
               const parsed = JSON.parse(txt);
               if (parsed.summary && Array.isArray(parsed.quiz)) return parsed;
             }
-          } catch (e) {}
+          } catch (e) {
+            console.warn("Gemini summarization fallback:", e);
+          }
         }
 
         const sentences = transcript
@@ -226,7 +289,9 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
               const answer = data.candidates?.[0]?.content?.parts?.[0]?.text;
               if (answer) return answer;
             }
-          } catch (e) {}
+          } catch (e) {
+            console.warn("Gemini assistant fallback:", e);
+          }
         }
 
         const q = question.toLowerCase();
@@ -240,11 +305,16 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
       }
 
       function App() {
+        const [fbServices, setFbServices] = React.useState(null);
+        const [fbReady, setFbReady] = React.useState(false);
+
         const [data, setData] = React.useState(() => {
           try {
             const saved = localStorage.getItem(STORAGE_KEY);
             if (saved) return JSON.parse(saved);
-          } catch (e) {}
+          } catch (e) {
+            console.warn("Storage read notice:", e);
+          }
           return {
             lessons: SAMPLE_LESSONS,
             accounts: [],
@@ -255,19 +325,27 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
         React.useEffect(() => {
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-          } catch (e) {}
+          } catch (e) {
+            console.warn("Storage write notice:", e);
+          }
         }, [data]);
+
+        const [fbLessons, setFbLessons] = React.useState(SAMPLE_LESSONS);
+        const [fbStudents, setFbStudents] = React.useState([]);
+        const [fbQuizResults, setFbQuizResults] = React.useState([]);
 
         const [currentUser, setCurrentUser] = React.useState(null);
         const [email, setEmail] = React.useState("");
         const [password, setPassword] = React.useState("");
         const [authError, setAuthError] = React.useState("");
+        const [authBusy, setAuthBusy] = React.useState(false);
 
         // Teacher-only student creation state
         const [newStudentName, setNewStudentName] = React.useState("");
         const [newStudentEmail, setNewStudentEmail] = React.useState("");
         const [newStudentPassword, setNewStudentPassword] = React.useState("");
         const [studentCreatedMsg, setStudentCreatedMsg] = React.useState("");
+        const [creatingStudent, setCreatingStudent] = React.useState(false);
 
         const [view, setView] = React.useState("home");
         const [selectedLessonId, setSelectedLessonId] = React.useState(null);
@@ -294,6 +372,104 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
         const [answers, setAnswers] = React.useState({});
         const [quizDone, setQuizDone] = React.useState(false);
 
+        React.useEffect(() => {
+          const setupFirebase = () => {
+            if (!isFirebaseConfigured()) {
+              setFbReady(true);
+              return;
+            }
+            const sdk = window.__FIREBASE_SDK__;
+            if (!sdk) return;
+
+            try {
+              const app = sdk.initializeApp(FIREBASE_CONFIG);
+              const secondaryApp = sdk.initializeApp(FIREBASE_CONFIG, "SecondaryTeacherApp");
+              const auth = sdk.getAuth(app);
+              const secondaryAuth = sdk.getAuth(secondaryApp);
+              const db = sdk.getFirestore(app);
+              setFbServices({ sdk, auth, secondaryAuth, db });
+            } catch (e) {
+              console.warn("Firebase init notice:", e);
+            }
+            setFbReady(true);
+          };
+
+          if (window.__FIREBASE_SDK__) {
+            setupFirebase();
+          } else {
+            const onReady = () => setupFirebase();
+            window.addEventListener("firebase-sdk-ready", onReady);
+            return () => window.removeEventListener("firebase-sdk-ready", onReady);
+          }
+        }, []);
+
+        React.useEffect(() => {
+          if (!fbServices) return;
+          const { sdk, auth, db } = fbServices;
+
+          const unsubAuth = sdk.onAuthStateChanged(auth, async (fbUser) => {
+            if (!fbUser) {
+              setCurrentUser(null);
+              return;
+            }
+            if (fbUser.email?.toLowerCase() === TEACHER_ADMIN.email.toLowerCase()) {
+              setCurrentUser({
+                id: fbUser.uid,
+                name: TEACHER_ADMIN.name,
+                email: fbUser.email,
+                role: "teacher"
+              });
+              return;
+            }
+            try {
+              const profileSnap = await sdk.getDoc(sdk.doc(db, "students", fbUser.uid));
+              setCurrentUser({
+                id: fbUser.uid,
+                name: profileSnap.exists()
+                  ? profileSnap.data().name
+                  : fbUser.email?.split("@")[0] || "Student",
+                email: fbUser.email || "",
+                role: "student"
+              });
+            } catch (e) {
+              setCurrentUser({
+                id: fbUser.uid,
+                name: fbUser.email?.split("@")[0] || "Student",
+                email: fbUser.email || "",
+                role: "student"
+              });
+            }
+          });
+
+          const unsubLessons = sdk.onSnapshot(sdk.collection(db, "lessons"), (snap) => {
+            const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            rows.sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
+            setFbLessons(rows.length > 0 ? rows : SAMPLE_LESSONS);
+          });
+
+          const unsubStudents = sdk.onSnapshot(sdk.collection(db, "students"), (snap) => {
+            const rows = snap.docs.map((d) => ({ id: d.id, ...d.data(), role: "student" }));
+            setFbStudents(rows);
+          });
+
+          const unsubResults = sdk.onSnapshot(sdk.collection(db, "quiz_results"), (snap) => {
+            const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            rows.sort((a, b) => (b.completedAtMillis || 0) - (a.completedAtMillis || 0));
+            setFbQuizResults(rows);
+          });
+
+          return () => {
+            unsubAuth();
+            unsubLessons();
+            unsubStudents();
+            unsubResults();
+          };
+        }, [fbServices]);
+
+        const activeLessons = fbServices ? fbLessons : data.lessons;
+        const activeStudents = fbServices ? fbStudents : data.accounts;
+        const activeQuizResults = fbServices ? fbQuizResults : data.quizResults;
+
         const stopCapture = () => {
           capturingFlag.current = false;
           setIsCapturing(false);
@@ -315,7 +491,9 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
         const startScreenCapture = async () => {
           setCaptureMsg("");
           if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-            setCaptureMsg("Screen sharing is not supported in this browser. Please use Chrome, Edge, or Brave.");
+            setCaptureMsg(
+              "Screen sharing is not supported in this browser. Please use Chrome, Edge, or Brave."
+            );
             return;
           }
           try {
@@ -379,23 +557,32 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
               transcript.trim()
             );
 
-            const newLesson = {
-              id: "lesson-" + Date.now(),
+            const payload = {
               title: lessonTitle.trim() || "Class Lesson",
               subject: lessonSubject.trim() || "General Class",
               date: new Date().toLocaleDateString(),
               createdBy: currentUser.name,
+              createdAtMillis: Date.now(),
               transcript: transcript.trim(),
               summary: ai.summary,
               quiz: ai.quiz
             };
 
-            setData((prev) => ({ ...prev, lessons: [newLesson, ...prev.lessons] }));
+            let savedId = "lesson-" + Date.now();
+            if (fbServices) {
+              const { sdk, db } = fbServices;
+              const docRef = await sdk.addDoc(sdk.collection(db, "lessons"), payload);
+              savedId = docRef.id;
+            } else {
+              const newLesson = { id: savedId, ...payload };
+              setData((prev) => ({ ...prev, lessons: [newLesson, ...prev.lessons] }));
+            }
+
             setLessonTitle("");
             setLessonSubject("");
             setTranscript("");
             setView("home");
-            setSelectedLessonId(newLesson.id);
+            setSelectedLessonId(savedId);
             setDetailTab("summary");
           } catch (err) {
             setCaptureMsg("Could not generate summary. Please try again.");
@@ -404,10 +591,42 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
           }
         };
 
-        const handleAuthSubmit = (e) => {
+        const handleAuthSubmit = async (e) => {
           e.preventDefault();
           setAuthError("");
           const cleanEmail = email.trim().toLowerCase();
+
+          if (fbServices) {
+            setAuthBusy(true);
+            try {
+              const { sdk, auth, db } = fbServices;
+              const cred = await sdk.signInWithEmailAndPassword(auth, cleanEmail, password);
+              if (cleanEmail === TEACHER_ADMIN.email.toLowerCase()) {
+                setCurrentUser({
+                  id: cred.user.uid,
+                  name: TEACHER_ADMIN.name,
+                  email: cred.user.email,
+                  role: "teacher"
+                });
+              } else {
+                const snap = await sdk.getDoc(sdk.doc(db, "students", cred.user.uid));
+                setCurrentUser({
+                  id: cred.user.uid,
+                  name: snap.exists() ? snap.data().name : cleanEmail.split("@")[0],
+                  email: cred.user.email,
+                  role: "student"
+                });
+              }
+              setEmail("");
+              setPassword("");
+              setView("home");
+            } catch (err) {
+              setAuthError("Invalid email or password. Ask your teacher if you need an account.");
+            } finally {
+              setAuthBusy(false);
+            }
+            return;
+          }
 
           // Automatically detect if credentials belong to the Teacher Admin
           if (
@@ -435,11 +654,49 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
           }
         };
 
-        const handleTeacherCreateStudent = (e) => {
+        const handleTeacherCreateStudent = async (e) => {
           e.preventDefault();
           setStudentCreatedMsg("");
           const cleanEmail = newStudentEmail.trim().toLowerCase();
-          if (!cleanEmail || !newStudentPassword.trim()) return;
+          const cleanPass = newStudentPassword.trim();
+          const cleanName = newStudentName.trim() || cleanEmail.split("@")[0];
+          if (!cleanEmail || !cleanPass) return;
+
+          if (fbServices) {
+            setCreatingStudent(true);
+            try {
+              const { sdk, secondaryAuth, db } = fbServices;
+              const cred = await sdk.createUserWithEmailAndPassword(
+                secondaryAuth,
+                cleanEmail,
+                cleanPass
+              );
+              await sdk.signOut(secondaryAuth);
+
+              await sdk.setDoc(sdk.doc(db, "students", cred.user.uid), {
+                name: cleanName,
+                email: cleanEmail,
+                passwordHint: cleanPass,
+                createdAtMillis: Date.now()
+              });
+
+              setStudentCreatedMsg(
+                `Created! Give ${cleanName} → Email: ${cleanEmail} | Password: ${cleanPass}`
+              );
+              setNewStudentName("");
+              setNewStudentEmail("");
+              setNewStudentPassword("");
+            } catch (err) {
+              setStudentCreatedMsg(
+                err.code === "auth/email-already-in-use"
+                  ? "Error: An account with that email already exists."
+                  : `Error: ${err.message || "Could not create student account."}`
+              );
+            } finally {
+              setCreatingStudent(false);
+            }
+            return;
+          }
 
           const exists =
             cleanEmail === TEACHER_ADMIN.email.toLowerCase() ||
@@ -451,9 +708,9 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
 
           const newAccount = {
             id: "student-" + Date.now(),
-            name: newStudentName.trim() || cleanEmail.split("@")[0],
+            name: cleanName,
             email: cleanEmail,
-            password: newStudentPassword.trim(),
+            password: cleanPass,
             role: "student"
           };
 
@@ -466,11 +723,28 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
           setNewStudentPassword("");
         };
 
-        const handleDeleteStudent = (id) => {
+        const handleDeleteStudent = async (id) => {
+          if (fbServices) {
+            const { sdk, db } = fbServices;
+            await sdk.deleteDoc(sdk.doc(db, "students", id));
+            return;
+          }
           setData((prev) => ({
             ...prev,
             accounts: prev.accounts.filter((a) => a.id !== id)
           }));
+        };
+
+        const handleLogout = async () => {
+          stopCapture();
+          if (fbServices) {
+            try {
+              await fbServices.sdk.signOut(fbServices.auth);
+            } catch (e) {}
+          }
+          setCurrentUser(null);
+          setSelectedLessonId(null);
+          setView("home");
         };
 
         const openLesson = (lesson) => {
@@ -489,7 +763,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
         const handleAskAI = async (e) => {
           e.preventDefault();
           if (!chatInput.trim() || chatBusy) return;
-          const lesson = data.lessons.find((l) => l.id === selectedLessonId);
+          const lesson = activeLessons.find((l) => l.id === selectedLessonId);
           if (!lesson) return;
           const q = chatInput.trim();
           const nextHist = [...chatHistory, { role: "user", text: q }];
@@ -501,7 +775,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
           setChatBusy(false);
         };
 
-        const handleSubmitQuiz = (lesson) => {
+        const handleSubmitQuiz = async (lesson) => {
           if (!lesson || !Array.isArray(lesson.quiz)) return;
           setQuizDone(true);
           let score = 0;
@@ -509,21 +783,36 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
             if (answers[i] === q.correctIndex) score++;
           });
           const pct = Math.round((score / (lesson.quiz.length || 1)) * 100);
-          setData((prev) => ({
-            ...prev,
-            quizResults: [
-              {
-                id: "res-" + Date.now(),
-                lessonId: lesson.id,
-                userName: currentUser.name,
-                score,
-                total: lesson.quiz.length,
-                percentage: pct
-              },
-              ...prev.quizResults
-            ]
-          }));
+          const resultPayload = {
+            lessonId: lesson.id,
+            userName: currentUser.name,
+            score,
+            total: lesson.quiz.length,
+            percentage: pct,
+            createdAtMillis: Date.now()
+          };
+
+          if (fbServices) {
+            const { sdk, db } = fbServices;
+            await sdk.addDoc(sdk.collection(db, "quiz_results"), resultPayload);
+          } else {
+            setData((prev) => ({
+              ...prev,
+              quizResults: [
+                { id: "res-" + Date.now(), ...resultPayload },
+                ...prev.quizResults
+              ]
+            }));
+          }
         };
+
+        if (!fbReady) {
+          return (
+            <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center text-sm">
+              Loading Lesson Summarizer - AI...
+            </div>
+          );
+        }
 
         if (!currentUser) {
           return (
@@ -561,8 +850,11 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                     placeholder="Password"
                     className="w-full border rounded-xl px-3.5 py-2.5 text-sm"
                   />
-                  <button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm">
-                    Sign In
+                  <button
+                    disabled={authBusy}
+                    className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl text-sm"
+                  >
+                    {authBusy ? "Signing In..." : "Sign In"}
                   </button>
                 </form>
               </div>
@@ -571,11 +863,11 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
         }
 
         const isTeacher = currentUser.role === "teacher";
-        const activeLesson = data.lessons.find((l) => l.id === selectedLessonId) || null;
+        const activeLesson = activeLessons.find((l) => l.id === selectedLessonId) || null;
 
         return (
           <div className="min-h-screen flex flex-col">
-            <header className="bg-white border-b px-4 py-3 flex items-center justify-between">
+            <header className="bg-white border-b px-4 py-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => {
@@ -618,14 +910,11 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                     }}
                     className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100"
                   >
-                    Create Student Accounts ({data.accounts.length})
+                    Create Student Accounts ({activeStudents.length})
                   </button>
                 )}
                 <button
-                  onClick={() => {
-                    stopCapture();
-                    setCurrentUser(null);
-                  }}
+                  onClick={handleLogout}
                   className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50"
                 >
                   Logout
@@ -786,21 +1075,18 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                           <button
                             type="button"
                             onClick={() => handleSubmitQuiz(activeLesson)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm"
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold"
                           >
-                            Finish Quiz & See Score
+                            Finish Quiz
                           </button>
                         ) : (
-                          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-                            <p className="font-bold text-emerald-900 text-base">
-                              Your Score:{" "}
-                              {
-                                activeLesson.quiz.filter(
-                                  (q, i) => answers[i] === q.correctIndex
-                                ).length
-                              }{" "}
-                              / {activeLesson.quiz.length}
-                            </p>
+                          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-900">
+                            Score:{" "}
+                            {
+                              (activeLesson.quiz || []).filter((q, i) => answers[i] === q.correctIndex)
+                                .length
+                            }{" "}
+                            / {(activeLesson.quiz || []).length}
                           </div>
                         )}
                       </div>
@@ -808,93 +1094,92 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                   </div>
                 </div>
               ) : view === "capture" ? (
-                <div className="bg-white rounded-2xl border p-6 max-w-3xl mx-auto">
-                  <h2 className="text-xl font-bold mb-1">Share Screen Window & Summarize Lesson</h2>
+                <div className="bg-white rounded-2xl border p-6 max-w-2xl mx-auto">
+                  <h2 className="text-xl font-bold mb-1">Share Window & Summarize Lesson</h2>
                   <p className="text-xs text-slate-500 mb-4">
-                    Select your Google Meet or Microsoft Teams window to capture & transcribe, or paste notes.
+                    Share a meeting or lecture window, or paste/type the lesson notes to create a summary & quiz.
                   </p>
 
                   {captureMsg && (
-                    <div className="mb-4 bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-xl">
+                    <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
                       {captureMsg}
                     </div>
                   )}
 
-                  <div className="mb-4 bg-slate-900 rounded-xl overflow-hidden aspect-video max-h-60 flex items-center justify-center relative">
-                    <video
-                      ref={videoRef}
-                      autoPlay
-                      muted
-                      playsInline
-                      className={`w-full h-full object-contain ${isCapturing ? "block" : "hidden"}`}
-                    />
-                    {!isCapturing && (
-                      <button
-                        type="button"
-                        onClick={startScreenCapture}
-                        className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-4 py-2.5 rounded-xl text-sm"
-                      >
-                        Share Window / Screen
-                      </button>
-                    )}
-                    {isCapturing && (
-                      <button
-                        type="button"
-                        onClick={stopCapture}
-                        className="absolute bottom-3 right-3 bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold"
-                      >
-                        Stop Share
-                      </button>
-                    )}
-                  </div>
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className={`w-full rounded-xl bg-slate-900 mb-4 max-h-60 ${
+                      isCapturing ? "block" : "hidden"
+                    }`}
+                  />
 
                   <form onSubmit={handleSaveLesson} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <input
                         type="text"
-                        required
                         value={lessonTitle}
                         onChange={(e) => setLessonTitle(e.target.value)}
-                        placeholder="Lesson Title (e.g., Math Lesson 2)"
-                        className="border rounded-xl px-3.5 py-2.5 text-sm"
+                        placeholder="Lesson Title"
+                        className="border rounded-xl px-3.5 py-2 text-sm"
                       />
                       <input
                         type="text"
                         value={lessonSubject}
                         onChange={(e) => setLessonSubject(e.target.value)}
-                        placeholder="Subject (e.g., Algebra)"
-                        className="border rounded-xl px-3.5 py-2.5 text-sm"
+                        placeholder="Subject (e.g., Math, History)"
+                        className="border rounded-xl px-3.5 py-2 text-sm"
                       />
                     </div>
 
+                    <div className="flex flex-wrap gap-2">
+                      {!isCapturing ? (
+                        <button
+                          type="button"
+                          onClick={startScreenCapture}
+                          className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-semibold"
+                        >
+                          Share Window & Transcribe
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={stopCapture}
+                          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-semibold"
+                        >
+                          Stop Sharing
+                        </button>
+                      )}
+                    </div>
+
                     <textarea
-                      rows={6}
-                      required
+                      rows={7}
                       value={transcript}
                       onChange={(e) => setTranscript(e.target.value)}
-                      placeholder="Captured speech or pasted lesson transcript will appear here..."
-                      className="w-full border rounded-xl p-3.5 text-sm"
+                      placeholder="Captured speech or pasted lesson notes appear here..."
+                      className="w-full border rounded-xl px-3.5 py-2.5 text-sm"
                     />
 
                     <button
-                      type="submit"
                       disabled={isGenerating}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm"
+                      className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl text-sm"
                     >
-                      {isGenerating ? "Summarizing..." : "Save Separated Lesson File"}
+                      {isGenerating ? "Generating Summary & Quiz..." : "Save Lesson File"}
                     </button>
                   </form>
                 </div>
               ) : view === "students" && isTeacher ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="bg-white rounded-2xl border p-6">
-                    <h2 className="text-lg font-bold mb-1">Create Student Account</h2>
+                    <h2 className="text-lg font-bold mb-1">Create Student Accounts</h2>
                     <p className="text-xs text-slate-500 mb-4">
-                      Only you can create accounts and assign passwords to your students.
+                      Give each student their email and password so they can sign in.
                     </p>
 
                     {studentCreatedMsg && (
-                      <div className="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs p-3 rounded-xl font-medium">
+                      <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-medium">
                         {studentCreatedMsg}
                       </div>
                     )}
@@ -902,65 +1187,62 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                     <form onSubmit={handleTeacherCreateStudent} className="space-y-3">
                       <input
                         type="text"
-                        required
                         value={newStudentName}
                         onChange={(e) => setNewStudentName(e.target.value)}
-                        placeholder="Student Full Name (e.g., Maya Lin)"
-                        className="w-full border rounded-xl px-3.5 py-2.5 text-sm"
+                        placeholder="Student Name"
+                        className="w-full border rounded-xl px-3.5 py-2 text-sm"
                       />
                       <input
                         type="email"
                         required
                         value={newStudentEmail}
                         onChange={(e) => setNewStudentEmail(e.target.value)}
-                        placeholder="Student Email (e.g., maya@class.edu)"
-                        className="w-full border rounded-xl px-3.5 py-2.5 text-sm"
+                        placeholder="Student Email"
+                        className="w-full border rounded-xl px-3.5 py-2 text-sm"
                       />
                       <input
                         type="text"
                         required
                         value={newStudentPassword}
                         onChange={(e) => setNewStudentPassword(e.target.value)}
-                        placeholder="Assign Password (e.g., Math2026)"
-                        className="w-full border rounded-xl px-3.5 py-2.5 text-sm"
+                        placeholder="Password for Student (min 6 chars if using Firebase)"
+                        className="w-full border rounded-xl px-3.5 py-2 text-sm"
                       />
-                      <button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm">
-                        Create Student Account
+                      <button
+                        disabled={creatingStudent}
+                        className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl text-sm"
+                      >
+                        {creatingStudent ? "Creating Account..." : "Create Student Account"}
                       </button>
                     </form>
                   </div>
 
                   <div className="bg-white rounded-2xl border p-6">
-                    <h2 className="text-lg font-bold mb-1">
-                      Student Roster ({data.accounts.length})
-                    </h2>
-                    <p className="text-xs text-slate-500 mb-4">
-                      Share each student's email and password with them privately.
-                    </p>
-
-                    {data.accounts.length === 0 ? (
-                      <p className="text-xs text-slate-400 py-8 text-center">
-                        No student accounts created yet.
-                      </p>
+                    <h3 className="text-lg font-bold mb-3">
+                      Student Accounts ({activeStudents.length})
+                    </h3>
+                    {activeStudents.length === 0 ? (
+                      <p className="text-xs text-slate-500">No student accounts created yet.</p>
                     ) : (
                       <div className="space-y-2.5">
-                        {data.accounts.map((acc) => (
+                        {activeStudents.map((acc) => (
                           <div
                             key={acc.id}
-                            className="border rounded-xl p-3 flex items-center justify-between gap-2"
+                            className="p-3 rounded-xl border flex items-center justify-between gap-2 text-xs"
                           >
                             <div>
-                              <div className="font-bold text-sm text-slate-900">{acc.name}</div>
-                              <div className="text-xs text-slate-600">
-                                Email: <span className="font-mono">{acc.email}</span> • Pass:{" "}
-                                <span className="font-mono font-semibold text-indigo-700">
-                                  {acc.password}
-                                </span>
-                              </div>
+                              <div className="font-bold text-slate-800">{acc.name}</div>
+                              <div className="text-slate-500">{acc.email}</div>
+                              {(acc.password || acc.passwordHint) && (
+                                <div className="text-indigo-700 font-mono mt-0.5">
+                                  Password: {acc.password || acc.passwordHint}
+                                </div>
+                              )}
                             </div>
                             <button
+                              type="button"
                               onClick={() => handleDeleteStudent(acc.id)}
-                              className="text-xs text-red-600 hover:underline font-semibold"
+                              className="text-red-600 hover:underline font-semibold"
                             >
                               Remove
                             </button>
@@ -971,42 +1253,46 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
                   </div>
                 </div>
               ) : (
-                <div className="space-y-6">
-                  <div className="bg-gradient-to-r from-indigo-600 to-violet-700 text-white rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-5">
+                  <div className="bg-indigo-600 text-white rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
                     <div>
-                      <h1 className="text-2xl font-bold">Welcome back, {currentUser.name}!</h1>
-                      <p className="text-indigo-100 text-sm mt-1">
-                        Open a separated lesson file to view notes, chat with the AI assistant, or take a quiz.
+                      <h1 className="text-2xl font-bold">Welcome, {currentUser.name}</h1>
+                      <p className="text-indigo-100 text-xs mt-1">
+                        Open any summarized lesson file to read notes, ask the AI assistant, or take the quiz.
                       </p>
                     </div>
                     <button
                       onClick={() => setView("capture")}
-                      className="bg-white text-indigo-700 font-semibold px-4 py-2.5 rounded-xl text-sm"
+                      className="bg-white text-indigo-700 font-semibold px-4 py-2 rounded-xl text-xs"
                     >
-                      Share Window & Summarize
+                      + New Lesson Summary
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {data.lessons.map((lesson) => (
-                      <div
-                        key={lesson.id}
-                        onClick={() => openLesson(lesson)}
-                        className="bg-white rounded-2xl border hover:border-indigo-400 p-5 cursor-pointer transition"
-                      >
-                        <div className="text-xs font-semibold text-indigo-600">
-                          {lesson.subject} • {lesson.date}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {activeLessons.map((lesson) => {
+                      const attempts = activeQuizResults.filter((r) => r.lessonId === lesson.id);
+                      return (
+                        <div
+                          key={lesson.id}
+                          onClick={() => openLesson(lesson)}
+                          className="bg-white rounded-2xl border p-5 hover:border-indigo-400 cursor-pointer transition"
+                        >
+                          <div className="flex items-center justify-between text-xs text-indigo-600 font-semibold">
+                            <span>{lesson.subject}</span>
+                            <span className="text-slate-400">{lesson.date}</span>
+                          </div>
+                          <h3 className="font-bold text-base mt-1 text-slate-900">{lesson.title}</h3>
+                          <p className="text-xs text-slate-600 mt-2 line-clamp-2">
+                            {lesson.summary?.overview}
+                          </p>
+                          <div className="mt-4 pt-3 border-t flex items-center justify-between text-xs text-slate-500">
+                            <span>{lesson.quiz?.length || 0} quiz questions</span>
+                            <span>{attempts.length} quiz attempts</span>
+                          </div>
                         </div>
-                        <h3 className="font-bold text-slate-900 mt-1">{lesson.title}</h3>
-                        <p className="text-xs text-slate-500 mt-2 line-clamp-3">
-                          {lesson.summary?.overview}
-                        </p>
-                        <div className="mt-4 pt-3 border-t text-xs font-semibold text-indigo-600 flex justify-between">
-                          <span>By {lesson.createdBy}</span>
-                          <span>Open File →</span>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
