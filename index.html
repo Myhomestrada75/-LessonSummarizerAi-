@@ -81,7 +81,7 @@
       // Teacher account credentials (system auto-detects on sign-in)
       const TEACHER_ADMIN = {
         id: "teacher-admin",
-        name: "ISPRO",
+        name: "Teacher",
         email: "teacher@classnotes.edu",
         password: "TeacherPassword2026!",
         role: "teacher"
@@ -490,8 +490,10 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
 
         const [localData, setLocalData] = React.useState(() => {
           try {
-            const saved = localStorage.getItem(STORAGE_KEY);
-            if (saved) return JSON.parse(saved);
+            if (typeof window !== "undefined" && window.localStorage) {
+              const saved = window.localStorage.getItem(STORAGE_KEY);
+              if (saved) return JSON.parse(saved);
+            }
           } catch (err) {
             console.warn("Storage read warning:", err);
           }
@@ -504,7 +506,9 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
 
         React.useEffect(() => {
           try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(localData));
+            if (typeof window !== "undefined" && window.localStorage) {
+              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(localData));
+            }
           } catch (err) {
             console.warn("Storage write warning:", err);
           }
@@ -515,6 +519,7 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
         const [fbQuizResults, setFbQuizResults] = React.useState([]);
 
         const [currentUser, setCurrentUser] = React.useState(null);
+        const [showWelcome, setShowWelcome] = React.useState(true);
         const [email, setEmail] = React.useState("");
         const [password, setPassword] = React.useState("");
         const [showPassword, setShowPassword] = React.useState(false);
@@ -525,11 +530,13 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
         const [newStudentName, setNewStudentName] = React.useState("");
         const [newStudentEmail, setNewStudentEmail] = React.useState("");
         const [newStudentPassword, setNewStudentPassword] = React.useState("");
+        const [newAccountRole, setNewAccountRole] = React.useState("student");
         const [studentStatusMsg, setStudentStatusMsg] = React.useState("");
         const [creatingStudent, setCreatingStudent] = React.useState(false);
 
         // Navigation & lesson view state
         const [view, setView] = React.useState("home");
+        const [showPostLoginWelcome, setShowPostLoginWelcome] = React.useState(false);
         const [selectedLessonId, setSelectedLessonId] = React.useState(null);
         const [detailTab, setDetailTab] = React.useState("summary");
 
@@ -607,6 +614,16 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
               return;
             }
             try {
+              const userSnap = await sdk.getDoc(sdk.doc(db, "users", fbUser.uid));
+              if (userSnap.exists() && userSnap.data().role === "teacher") {
+                setCurrentUser({
+                  id: fbUser.uid,
+                  name: userSnap.data().name || fbUser.email?.split("@")[0] || "Teacher",
+                  email: fbUser.email || "",
+                  role: "teacher"
+                });
+                return;
+              }
               const snap = await sdk.getDoc(sdk.doc(db, "students", fbUser.uid));
               setCurrentUser({
                 id: fbUser.uid,
@@ -626,6 +643,47 @@ Transcript: ${(lesson.transcript || "").slice(0, 10000)}`;
             }
           });
           return () => unsubAuth();
+        }, [fbServices]);
+
+        // Subscribe to Firebase collections when active
+        React.useEffect(() => {
+          if (!fbServices) return;
+          const { sdk, db } = fbServices;
+
+          const unsubLessons = sdk.onSnapshot(
+            sdk.collection(db, "lessons"),
+            (snap) => {
+              const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+              items.sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
+              setFbLessons(items.length > 0 ? items : SAMPLE_LESSONS);
+            },
+            (err) => console.warn("Lessons listener warning:", err)
+          );
+
+          const unsubStudents = sdk.onSnapshot(
+            sdk.collection(db, "students"),
+            (snap) => {
+              const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+              setFbStudents(items);
+            },
+            (err) => console.warn("Students listener warning:", err)
+          );
+
+          const unsubQuizResults = sdk.onSnapshot(
+            sdk.collection(db, "quiz_results"),
+            (snap) => {
+              const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+              items.sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
+              setFbQuizResults(items);
+            },
+            (err) => console.warn("Quiz results listener warning:", err)
+          );
+
+          return () => {
+            unsubLessons();
+            unsubStudents();
+            unsubQuizResults();
+          };
         }, [fbServices]);
 
         const captureScreenFrame = () => {
@@ -864,31 +922,64 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
           e.preventDefault();
           setAuthError("");
           const cleanEmail = email.trim().toLowerCase();
+          const isTeacherCreds =
+            cleanEmail === TEACHER_ADMIN.email.toLowerCase() &&
+            password === TEACHER_ADMIN.password;
 
           if (fbServices) {
             setAuthBusy(true);
             try {
               const { sdk, auth, db } = fbServices;
-              const cred = await sdk.signInWithEmailAndPassword(auth, cleanEmail, password);
+              let cred;
+              try {
+                cred = await sdk.signInWithEmailAndPassword(auth, cleanEmail, password);
+              } catch (signInErr) {
+                if (isTeacherCreds) {
+                  try {
+                    cred = await sdk.createUserWithEmailAndPassword(auth, cleanEmail, password);
+                  } catch (createErr) {
+                    setCurrentUser({
+                      ...TEACHER_ADMIN,
+                      id: TEACHER_ADMIN.id
+                    });
+                    setEmail("");
+                    setPassword("");
+                    setView("home");
+                    return;
+                  }
+                } else {
+                  throw signInErr;
+                }
+              }
+
               if (cleanEmail === TEACHER_ADMIN.email.toLowerCase()) {
                 setCurrentUser({
-                  id: cred.user.uid,
-                  name: TEACHER_ADMIN.name,
-                  email: cred.user.email,
-                  role: "teacher"
+                  ...TEACHER_ADMIN,
+                  id: cred.user.uid
                 });
               } else {
-                const snap = await sdk.getDoc(sdk.doc(db, "students", cred.user.uid));
-                setCurrentUser({
-                  id: cred.user.uid,
-                  name: snap.exists() ? snap.data().name : cleanEmail.split("@")[0],
-                  email: cred.user.email,
-                  role: "student"
-                });
+                const teacherSnap = await sdk.getDoc(sdk.doc(db, "users", cred.user.uid));
+                if (teacherSnap.exists() && teacherSnap.data().role === "teacher") {
+                  setCurrentUser({
+                    id: cred.user.uid,
+                    name: teacherSnap.data().name || cleanEmail.split("@")[0],
+                    email: cred.user.email,
+                    role: "teacher"
+                  });
+                } else {
+                  const snap = await sdk.getDoc(sdk.doc(db, "students", cred.user.uid));
+                  setCurrentUser({
+                    id: cred.user.uid,
+                    name: snap.exists() ? snap.data().name : cleanEmail.split("@")[0],
+                    email: cred.user.email,
+                    role: "student"
+                  });
+                }
               }
               setEmail("");
               setPassword("");
               setView("home");
+              setShowPostLoginWelcome(true);
             } catch (err) {
               setAuthError("Invalid email or password. Ask your teacher if you need an account.");
             } finally {
@@ -897,14 +988,12 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
             return;
           }
 
-          if (
-            cleanEmail === TEACHER_ADMIN.email.toLowerCase() &&
-            password === TEACHER_ADMIN.password
-          ) {
+          if (isTeacherCreds) {
             setCurrentUser(TEACHER_ADMIN);
             setEmail("");
             setPassword("");
             setView("home");
+            setShowPostLoginWelcome(true);
             return;
           }
 
@@ -912,10 +1001,11 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
             (a) => a.email.toLowerCase() === cleanEmail && a.password === password
           );
           if (found) {
-            setCurrentUser({ ...found, role: "student" });
+            setCurrentUser({ ...found, role: found.role || "student" });
             setEmail("");
             setPassword("");
             setView("home");
+            setShowPostLoginWelcome(true);
           } else {
             setAuthError("Invalid email or password. Ask your teacher if you need an account.");
           }
@@ -926,7 +1016,11 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
           setStudentStatusMsg("");
           const cleanEmail = newStudentEmail.trim().toLowerCase();
           const cleanPass = newStudentPassword.trim();
-          const cleanName = newStudentName.trim() || cleanEmail.split("@")[0];
+          const roleToCreate = newAccountRole === "teacher" ? "teacher" : "student";
+          const cleanName =
+            newStudentName.trim() ||
+            cleanEmail.split("@")[0] ||
+            (roleToCreate === "teacher" ? "Teacher" : "Student");
           if (!cleanEmail || !cleanPass) return;
 
           if (fbServices) {
@@ -940,15 +1034,26 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
               );
               await sdk.signOut(secondaryAuth);
 
-              await sdk.setDoc(sdk.doc(db, "students", cred.user.uid), {
-                name: cleanName,
-                email: cleanEmail,
-                passwordHint: cleanPass,
-                createdAtMillis: Date.now()
-              });
+              if (roleToCreate === "teacher") {
+                await sdk.setDoc(sdk.doc(db, "users", cred.user.uid), {
+                  name: cleanName,
+                  email: cleanEmail,
+                  role: "teacher",
+                  passwordHint: cleanPass,
+                  createdAtMillis: Date.now()
+                });
+              } else {
+                await sdk.setDoc(sdk.doc(db, "students", cred.user.uid), {
+                  name: cleanName,
+                  email: cleanEmail,
+                  role: "student",
+                  passwordHint: cleanPass,
+                  createdAtMillis: Date.now()
+                });
+              }
 
               setStudentStatusMsg(
-                `Created! Share with ${cleanName} -> Email: ${cleanEmail} | Password: ${cleanPass}`
+                `Created ${roleToCreate} account! Share with ${cleanName} -> Email: ${cleanEmail} | Password: ${cleanPass}`
               );
               setNewStudentName("");
               setNewStudentEmail("");
@@ -957,7 +1062,7 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
               setStudentStatusMsg(
                 err.code === "auth/email-already-in-use"
                   ? "Error: An account with that email already exists."
-                  : `Error: ${err.message || "Could not create student account."}`
+                  : `Error: ${err.message || "Could not create account."}`
               );
             } finally {
               setCreatingStudent(false);
@@ -974,16 +1079,16 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
           }
 
           const newAccount = {
-            id: "student-" + Date.now(),
+            id: `${roleToCreate}-` + Date.now(),
             name: cleanName,
             email: cleanEmail,
             password: cleanPass,
-            role: "student"
+            role: roleToCreate
           };
 
           setLocalData((prev) => ({ ...prev, accounts: [...prev.accounts, newAccount] }));
           setStudentStatusMsg(
-            `Created! Share with ${newAccount.name} -> Email: ${newAccount.email} | Password: ${newAccount.password}`
+            `Created ${roleToCreate} account! Share with ${newAccount.name} -> Email: ${newAccount.email} | Password: ${newAccount.password}`
           );
           setNewStudentName("");
           setNewStudentEmail("");
@@ -1010,6 +1115,7 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
             } catch (err) {}
           }
           setCurrentUser(null);
+          setShowPostLoginWelcome(false);
           setSelectedLessonId(null);
           setView("home");
         };
@@ -1085,9 +1191,82 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
         }
 
         if (!currentUser) {
+          if (showWelcome) {
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 text-white flex flex-col justify-between p-4 sm:p-8">
+                <header className="max-w-5xl w-full mx-auto flex items-center justify-between">
+                  <div className="text-lg font-extrabold tracking-tight text-white">
+                    Lesson Summarizer - AI
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowWelcome(false)}
+                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-semibold transition cursor-pointer"
+                  >
+                    Sign In
+                  </button>
+                </header>
+
+                <main className="max-w-4xl w-full mx-auto my-10 text-center space-y-6">
+                  <div className="inline-block px-3.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-semibold">
+                    Welcome to Lesson Summarizer - AI
+                  </div>
+                  <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+                    Turn Every Lesson Into Clear Notes, AI Help & Quizzes
+                  </h1>
+                  <p className="text-slate-300 text-sm sm:text-lg max-w-2xl mx-auto leading-relaxed">
+                    Share your class screen or paste lesson notes to generate instant summaries, chat with a lesson-focused AI assistant, test yourself with quizzes, and manage student accounts.
+                  </p>
+
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowWelcome(false)}
+                      className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 transition cursor-pointer"
+                    >
+                      Get Started — Sign In
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6 text-left">
+                    <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+                      <div className="text-sm font-bold text-indigo-300">1. Share & Capture</div>
+                      <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        Capture live screen frames and speech or paste notes to build organized lesson files.
+                      </p>
+                    </div>
+                    <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+                      <div className="text-sm font-bold text-emerald-300">2. AI Study Assistant</div>
+                      <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        Ask questions, get simple explanations, and review key concepts and homework.
+                      </p>
+                    </div>
+                    <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+                      <div className="text-sm font-bold text-amber-300">3. Quizzes & Students</div>
+                      <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        Take interactive lesson quizzes and let teachers create and manage student logins.
+                      </p>
+                    </div>
+                  </div>
+                </main>
+
+                <footer className="max-w-5xl w-full mx-auto text-center text-xs text-slate-400">
+                  Lesson Summarizer - AI Classroom Workspace
+                </footer>
+              </div>
+            );
+          }
+
           return (
             <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
               <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-7">
+                <button
+                  type="button"
+                  onClick={() => setShowWelcome(true)}
+                  className="text-xs font-semibold text-indigo-600 hover:underline mb-3 cursor-pointer"
+                >
+                  Back to Welcome Page
+                </button>
                 <h1 className="text-2xl font-bold text-indigo-700">Lesson Summarizer - AI</h1>
                 <p className="text-xs text-slate-500 mt-1">
                   Sign in with your classroom email and password
@@ -1145,6 +1324,122 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
         const isTeacher = currentUser.role === "teacher";
         const activeLesson = activeLessons.find((l) => l.id === selectedLessonId) || null;
 
+        if (showPostLoginWelcome) {
+          return (
+            <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 text-white flex flex-col justify-between p-4 sm:p-8">
+              <header className="max-w-5xl w-full mx-auto flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-lg font-extrabold tracking-tight text-white">
+                    Lesson Summarizer - AI
+                  </span>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 font-semibold capitalize">
+                    {currentUser.role}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition cursor-pointer"
+                >
+                  Logout
+                </button>
+              </header>
+
+              <main className="max-w-4xl w-full mx-auto my-8 space-y-10">
+                <div className="bg-white/5 border border-white/10 rounded-3xl p-6 sm:p-10 text-center space-y-6 shadow-2xl">
+                  <div className="inline-block px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-semibold">
+                    Signed In Successfully
+                  </div>
+                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+                    Welcome back, {currentUser.name}!
+                  </h1>
+                  <p className="text-slate-300 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+                    {isTeacher
+                      ? "You are signed in as a teacher. Share your screen to summarize lessons, create student or teacher accounts, and review study materials."
+                      : "You are signed in as a student. Open your lesson files to read summaries, chat with the AI assistant, and take quizzes."}
+                  </p>
+
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPostLoginWelcome(false);
+                        setView("capture");
+                      }}
+                      className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 transition cursor-pointer"
+                    >
+                      Start Summarizing
+                    </button>
+                    {isTeacher && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowPostLoginWelcome(false);
+                          setView("students");
+                        }}
+                        className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition cursor-pointer"
+                      >
+                        Manage Accounts
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-slate-400 pt-1">
+                    Scroll down to browse your Lesson Files
+                  </p>
+                </div>
+
+                <section className="bg-white/5 border border-white/10 rounded-3xl p-6 sm:p-8 shadow-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h2 className="text-xl font-bold text-white">Lesson Files</h2>
+                      <p className="text-xs text-slate-300 mt-0.5">
+                        Select any lesson below to open its summary, AI assistant, and quiz.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPostLoginWelcome(false);
+                        setView("home");
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-indigo-200 transition cursor-pointer"
+                    >
+                      Open Full Workspace
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {activeLessons.map((lesson) => (
+                      <div
+                        key={lesson.id}
+                        onClick={() => {
+                          setShowPostLoginWelcome(false);
+                          setView("home");
+                          openLesson(lesson);
+                        }}
+                        className="bg-slate-900/70 border border-white/10 hover:border-indigo-400/60 rounded-2xl p-4 cursor-pointer transition"
+                      >
+                        <div className="text-xs font-semibold text-indigo-300">
+                          {lesson.subject || "General Class"} • {lesson.date || ""}
+                        </div>
+                        <h3 className="font-bold text-white mt-1">{lesson.title}</h3>
+                        <p className="text-xs text-slate-300 mt-2 line-clamp-2">
+                          {lesson.summary?.overview || "Open lesson to view summary and quiz."}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </main>
+
+              <footer className="max-w-5xl w-full mx-auto text-center text-xs text-slate-400">
+                Lesson Summarizer - AI Classroom Workspace
+              </footer>
+            </div>
+          );
+        }
+
         return (
           <div className="min-h-screen flex flex-col">
             <header className="bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -1180,7 +1475,7 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
                   }}
                   className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
                 >
-                  Share Screen
+                  Summarize
                 </button>
                 {isTeacher && (
                   <button
@@ -1190,7 +1485,7 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
                     }}
                     className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100 cursor-pointer"
                   >
-                    Student Accounts ({activeStudents.length})
+                    Accounts ({activeStudents.length})
                   </button>
                 )}
                 <button
@@ -1411,6 +1706,201 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
                     )}
                   </div>
                 </div>
+              ) : view === "students" && isTeacher ? (
+                <div className="space-y-6">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+                    <h2 className="text-xl font-bold text-slate-900">Create Teacher or Student Account</h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Create login credentials for new students or fellow teachers so they can sign in and access the workspace.
+                    </p>
+
+                    {studentStatusMsg && (
+                      <div
+                        className={`mt-4 text-xs p-3 rounded-xl border ${
+                          studentStatusMsg.startsWith("Error:")
+                            ? "bg-red-50 border-red-200 text-red-700"
+                            : "bg-emerald-50 border-emerald-200 text-emerald-800 font-medium"
+                        }`}
+                      >
+                        {studentStatusMsg}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleTeacherCreateStudent} className="mt-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
+                      <select
+                        value={newAccountRole}
+                        onChange={(e) => setNewAccountRole(e.target.value)}
+                        className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-500"
+                      >
+                        <option value="student">Student Account</option>
+                        <option value="teacher">Teacher Account</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={newStudentName}
+                        onChange={(e) => setNewStudentName(e.target.value)}
+                        placeholder="Full name"
+                        className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                      <input
+                        type="email"
+                        required
+                        value={newStudentEmail}
+                        onChange={(e) => setNewStudentEmail(e.target.value)}
+                        placeholder="Email address"
+                        className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                      <input
+                        type="text"
+                        required
+                        value={newStudentPassword}
+                        onChange={(e) => setNewStudentPassword(e.target.value)}
+                        placeholder="Password"
+                        className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                      <div className="sm:col-span-4 flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={creatingStudent}
+                          className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer"
+                        >
+                          {creatingStudent
+                            ? "Creating Account..."
+                            : newAccountRole === "teacher"
+                            ? "Create Teacher Account"
+                            : "Create Student Account"}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+                    <h3 className="text-base font-bold text-slate-900 mb-3">
+                      Created Accounts ({activeStudents.length})
+                    </h3>
+                    {activeStudents.length === 0 ? (
+                      <p className="text-xs text-slate-500">No extra accounts created yet.</p>
+                    ) : (
+                      <div className="divide-y divide-slate-100">
+                        {activeStudents.map((stu) => (
+                          <div
+                            key={stu.id}
+                            className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm"
+                          >
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-slate-900">{stu.name}</span>
+                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold capitalize">
+                                  {stu.role || "student"}
+                                </span>
+                              </div>
+                              <div className="text-xs text-slate-500 mt-0.5">
+                                {stu.email}
+                                {stu.password || stu.passwordHint
+                                  ? ` • Password: ${stu.password || stu.passwordHint}`
+                                  : ""}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteStudent(stu.id)}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : view === "capture" ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+                  <h2 className="text-xl font-bold text-slate-900">Share Screen & Summarize Lesson</h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Share your screen/window or paste class notes to create a summarized lesson with a quiz.
+                  </p>
+
+                  {captureMsg && (
+                    <div className="mt-4 bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-xl">
+                      {captureMsg}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSaveLesson} className="mt-4 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input
+                        type="text"
+                        value={lessonTitle}
+                        onChange={(e) => setLessonTitle(e.target.value)}
+                        placeholder="Lesson title"
+                        className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                      <input
+                        type="text"
+                        value={lessonSubject}
+                        onChange={(e) => setLessonSubject(e.target.value)}
+                        placeholder="Subject (e.g., Biology)"
+                        className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!isCapturing ? (
+                        <button
+                          type="button"
+                          onClick={startScreenCapture}
+                          className="px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold cursor-pointer"
+                        >
+                          Start Screen Share
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={captureScreenFrame}
+                            className="px-4 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold cursor-pointer"
+                          >
+                            Take Snapshot ({screenSnapshots.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={stopCapture}
+                            className="px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700 text-xs font-bold cursor-pointer"
+                          >
+                            Stop Capture
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      muted
+                      playsInline
+                      className={`w-full max-h-60 rounded-xl bg-slate-900 ${
+                        isCapturing ? "block" : "hidden"
+                      }`}
+                    />
+
+                    <textarea
+                      rows={6}
+                      value={transcript}
+                      onChange={(e) => setTranscript(e.target.value)}
+                      placeholder="Captured speech or pasted lesson notes/transcript..."
+                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={isGenerating}
+                      className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
+                    >
+                      {isGenerating ? "Generating Lesson..." : "Save & Summarize Lesson"}
+                    </button>
+                  </form>
+                </div>
               ) : (
                 <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
                   <h2 className="text-xl font-bold text-slate-900 mb-4">Lesson Files</h2>
@@ -1438,8 +1928,60 @@ Notes/Transcript: ${effectiveTranscript.slice(0, 12000)}`;
         );
       }
 
-      const root = ReactDOM.createRoot(document.getElementById("root"));
-      root.render(<App />);
+      class ErrorBoundary extends React.Component {
+        constructor(props) {
+          super(props);
+          this.state = { hasError: false, errorMessage: "" };
+        }
+
+        static getDerivedStateFromError(error) {
+          return {
+            hasError: true,
+            errorMessage: error?.message || "Unexpected rendering error"
+          };
+        }
+
+        componentDidCatch(error, info) {
+          console.error("App render error:", error, info);
+        }
+
+        render() {
+          if (this.state.hasError) {
+            return (
+              <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-6">
+                <div className="max-w-md w-full bg-slate-800 border border-slate-700 rounded-2xl p-6 space-y-4">
+                  <h2 className="text-lg font-bold text-red-300">Unable to Display Preview</h2>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {this.state.errorMessage}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => this.setState({ hasError: false, errorMessage: "" })}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Try Again
+                  </button>
+                </div>
+              </div>
+            );
+          }
+          return this.props.children;
+        }
+      }
+
+      try {
+        const rootEl = document.getElementById("root");
+        if (rootEl) {
+          const root = ReactDOM.createRoot(rootEl);
+          root.render(
+            <ErrorBoundary>
+              <App />
+            </ErrorBoundary>
+          );
+        }
+      } catch (err) {
+        console.error("Root mount failure:", err);
+      }
     </script>
   </body>
 </html>
